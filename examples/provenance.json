@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "inputs": {
+    "1000x-mismatch.contract.json": {
+      "sha256": "1cb957ce74144a79ca4e0e0b8c7eb5b20fe6ce61034f765de9c0258042dc0864",
+      "kind": "explicit numeric contract"
+    },
+    "box.contract.json": {
+      "sha256": "6d4f1240615a7728899da8e82a95eb19983bca777c7b62d29dcc6337162405c9",
+      "kind": "explicit numeric contract"
+    },
+    "over-budget.contract.json": {
+      "sha256": "44e4eb165b444423e94cb8de70568a16f188c4980bec1766978fd5e86b080a4d",
+      "kind": "explicit numeric contract"
+    },
+    "ribbed-bracket.contract.json": {
+      "sha256": "7300ade5095421c9d26c66890a344dea64ce4826fbcbdba01f7f0984ad4c4dc8",
+      "kind": "explicit numeric contract"
+    },
+    "ribbed-bracket.glb": {
+      "sha256": "f03e4ea258ee833b745003156564cd8f1314cef8c6813b56cb6271c1506580cb",
+      "kind": "retained real CAD export"
+    },
+    "synthetic-box.glb": {
+      "sha256": "f52347736f808062aed30533225ebee0e7b3ab3c226b511c36f72752f1b8d41a",
+      "kind": "synthetic test control"
+    },
+    "synthetic-floating.glb": {
+      "sha256": "c33de5f0579cbb4046dd7ef9c4ec696fc00760762c7acc5cfaadc2b1e11f89e4",
+      "kind": "synthetic test control"
+    },
+    "synthetic-unsupported.glb": {
+      "sha256": "d470baeee4de05b10e3c6f8e2e84acc9dd1469e7f5b7c0cdab4b1354e99af69a",
+      "kind": "synthetic test control"
+    }
+  },
+  "cad": {
+    "source_repository": "https://github.com/LeeJUNhao791/mesh-lint",
+    "source_revision": "d760d3baca96a003faa03df6dee1aba75ec801f2",
+    "source_path": "examples/ribbed-bracket/ribbed_bracket.glb",
+    "original_revision": "4b957e835e8285912211c14a5cb0deccfc616d8f",
+    "original_repository": "https://github.com/LeeJUNhao791/glb-dimension-check",
+    "original_source_path": "examples/meshassert-ribbed-bracket/fixtures/ribbed_bracket.glb",
+    "source_design_path": "examples/meshassert-ribbed-bracket/ribbed_bracket.py",
+    "source_design_revision": "7233908371b57cd34668faf7b699c53afcb89146",
+    "source_design_sha256": "c1662f81abc6b8910b5eb4a5fd0cb8c79ce9b3c753e924568ac5a7010afa8ee3",
+    "license": "MIT; see CAD-LICENSE",
+    "cad_dimensions_mm": [
+      57,
+      29,
+      35
+    ],
+    "glb_dimensions_m": [
+      0.057,
+      0.035,
+      0.029
+    ],
+    "triangles": 1044,
+    "scene_primitives": 12,
+    "note": "Previously exported OpenCascade geometry; bytes retained without CAD regeneration. Not AI-generated, hardware-tested, repaired, or upstream adoption.",
+    "license_sha256": "d77858babdddba5f2ebd200f9f1f015f3308ebebe9e3f5f6953dfd6f6afb3f90"
+  },
+  "synthetic": {
+    "author": "gltf-shipgate contributors",
+    "license": "MIT",
+    "generator": "python -B -m examples.generate NEW_DIRECTORY",
+    "test_fixture_source": "tests/fixtures.py",
+    "unsupported_note": "Declared Draco extension only; no claim of genuine compressed payload or decoder validation."
+  }
+}

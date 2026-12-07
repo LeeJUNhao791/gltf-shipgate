@@ -1,0 +1,163 @@
+# gltf-shipgate
+
+[简体中文](README.zh-CN.md) · Python 3.11+ · MIT · 0.1.0a1
+
+Check a static GLB against one explicit contract: dimensions, ground placement,
+scene-origin/AABB-centre placement, triangles, estimated draw calls and texture
+memory. Each JSON check contains its measured value, expected value and result.
+The core has no third-party installation dependencies and makes no network requests.
+
+![Example static contract report card](docs/assets/report-card.svg)
+
+This is a static handoff gate. A pass means the supported checks satisfy the
+chosen contract. It does not establish engine import, visual quality, GPU
+performance, collision, LOD or manufacturing acceptance.
+
+## Install and run
+
+```sh
+python -m pip install .
+python -B -m gltf_shipgate check examples/ribbed-bracket.glb --contract examples/ribbed-bracket.contract.json
+python -B -m gltf_shipgate check examples/synthetic-box.glb --contract examples/box.contract.json --out new-report
+```
+
+The installed `gltf-shipgate` command is equivalent to `python -m gltf_shipgate`.
+Run `--help` or `--version` without an asset. The contract is required; there is
+no implicit engine preset. Installation needs a build backend; asset inspection
+and tests use the Python standard library only.
+
+| Exit | JSON status | Meaning |
+| --- | --- | --- |
+| 0 | `pass` | All supported, explicit checks passed |
+| 1 | `fail` | Measurement completed; at least one contract check failed |
+| 2 | `unable` | Invalid/unsupported/unreadable input, invalid contract, unsafe path or output failure; no supported pass established |
+
+Stdout is deterministic JSON for all three outcomes; `exit_code` agrees with
+the process exit. Unable results withhold measurements and checks. `--out`
+creates `report.json`, `report.md` and `report-card.svg` in a **new** directory.
+Existing files, nonempty directories and empty directories are refused. The
+parent must already exist. No asset is rewritten. If storage fails during
+writing, a partial new directory may remain; choose a new output path on retry.
+
+## Contract schema 1
+
+```json
+{
+  "schema_version": 1,
+  "dimensions_m": {"expected": [1, 2, 3], "tolerance": 0.000001},
+  "ground_min_y_m": {"min": -0.000001, "max": 0.000001},
+  "origin_to_center_m": {
+    "min": [-0.000001, 0.999999, -0.000001],
+    "max": [0.000001, 1.000001, 0.000001]
+  },
+  "budgets": {
+    "max_triangles": 12,
+    "max_draw_calls": 1,
+    "max_texture_dimension": 8,
+    "max_texture_vram_bytes": 171,
+    "max_file_bytes": 100000
+  }
+}
+```
+
+All fields are required. Unknown keys, duplicate JSON keys, booleans used as
+numbers, NaN/infinity and reversed ranges are refused. A contract is UTF-8
+without BOM and at most 64 KiB. Expected dimensions are positive finite numbers;
+tolerance is finite and nonnegative. Budget values are integers from 0 to
+9,007,199,254,740,991. No collider, LOD or lighting fields are implemented.
+
+| Field | Measured basis and comparison |
+| --- | --- |
+| `dimensions_m` | Selected-scene world AABB spans in **glTF metres, X/Y/Z, Y up**; each absolute error must be ≤ tolerance |
+| `ground_min_y_m` | World minimum Y must lie in the inclusive `[min,max]` interval |
+| `origin_to_center_m` | Vector from scene world origin `(0,0,0)` to world AABB centre; each component must lie in its inclusive range |
+| `max_triangles` | Expanded triangle count in the selected scene, including repeated mesh instances |
+| `max_draw_calls` | Estimated one draw call per selected-scene primitive instance; runtime batching/visibility can differ |
+| `max_texture_dimension` | Largest width or height among **all declared embedded images**, including unused images |
+| `max_texture_vram_bytes` | Sum of PolyBudget's per-image rounded `width × height × 4 × 4/3` byte estimates (RGBA8 plus mip chain) |
+| `max_file_bytes` | GLB file length in bytes |
+
+The origin/AABB-centre convention is this contract's explicit **Pivot policy**.
+It does not infer an author's node pivot, move geometry, rebase an origin or
+decide that every off-centre asset is wrong. Material count is informational;
+missing roughness or normal textures are not failures by themselves.
+
+## Reused parsers and supported profile
+
+Fixed MIT source copies of [MeshLint](https://github.com/LeeJUNhao791/mesh-lint)
+and [PolyBudget](https://github.com/LeeJUNhao791/polybudget) are included in the
+wheel. There are no sibling-checkout imports, `sys.path` additions, decoder
+downloads or shell calls during inspection. Exact revisions and SHA-256 hashes
+are in [the source manifest](docs/source-manifest.json); all original notices
+are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+- GLB 2.0, one embedded BIN buffer, selected scene, static triangle lists/strips/
+  fans; float32 POSITIONs, unsigned indices, supported sparse accessors,
+  column-major affine matrices and nested TRS transforms.
+- Separate nodes may instance the same mesh; bounds and counts expand them.
+  Before either parser runs, a linear bounded-JSON preflight validates **all**
+  nodes as disjoint strict trees: valid child indices, no repeated children,
+  at most one parent and no cycles, including inactive nodes. The same root
+  may still appear in different scenes. See the safety finding in
+  [the combination proof](docs/combination-proof.md#node-forest-safety-follow-up).
+- Embedded PNG/JPEG image headers and base64 image data URIs. Images are not
+  fully decoded. Header acceptance is not proof of a complete image payload.
+- Only `KHR_materials_unlit` is allowed in extension declarations. Other
+  extensions, including unknown ones, cannot silently claim supported readiness.
+- No animation, skinning, morph targets, Draco/Meshopt, quantized geometry, GPU
+  instancing, KTX2/WebP, external resources or `.gltf` JSON in this version.
+  A compressed asset cannot pass through accessor metadata without a decoder.
+- MeshLint's limits remain: 64 MiB GLB, 1,000,000 expanded triangles and
+  3,000,000 expanded vertices. Unsupported or parser-disagreement results are 2.
+
+No network requests occur while inspecting an asset. External image/buffer URIs
+are refused; input/output paths reject symlinks, Windows reparse points and
+reparse ancestors. Reports contain hashes and numeric policy/measurements, not
+host paths, filenames or arbitrary asset metadata. This is a bounded static
+profile, not a full glTF schema validator or a defence against every adversarial
+filesystem race.
+
+## Examples and provenance
+
+| Asset / contract | Expected exit | What it proves |
+| --- | --- | --- |
+| `ribbed-bracket.glb` / `ribbed-bracket.contract.json` | 0 | Existing real OpenCascade CAD export, unchanged bytes; explicit known metre/Y-up size and corner-origin policy |
+| `synthetic-box.glb` / `box.contract.json` | 0 | Synthetic 1 × 2 × 3 m box, no runtime claim |
+| `synthetic-box.glb` / `1000x-mismatch.contract.json` | 1 | All three explicit dimensions differ by 1000× |
+| `synthetic-floating.glb` / `box.contract.json` | 1 | Synthetic +0.2 m Y displacement violates ground/origin policy |
+| `synthetic-box.glb` / `over-budget.contract.json` | 1 | Explicit triangle ceiling violation |
+| `synthetic-unsupported.glb` / `box.contract.json` | 2 | Deliberately unsupported Draco declaration control; not a claimed real compressed/decoded model |
+
+Paths above are under `examples/`. [Example provenance](examples/provenance.json)
+records every retained input hash. The CAD export is not AI-generated, a new CAD
+regeneration, a hardware measurement or upstream adoption. CAD X/Y/Z is
+57/29/35 mm; its converted **GLB** X/Y/Z is **0.057/0.035/0.029 m**. Its corner
+origin is deliberately permitted by its contract. No model repair took place.
+
+The initial [combination proof](docs/combination-proof.md) explains why MeshLint's
+default off-centre finding and PolyBudget's resource pass differ, and why one
+explicit policy/report is useful without replacing either parser.
+
+## Verification
+
+```sh
+python -B -m unittest discover -s tests -v
+python -B -m examples.generate new-example-directory
+python -B scripts/validate.py --python312 /path/to/python3.12 --python313 /path/to/python3.13 --evidence /path/to/new-evidence-directory
+```
+
+The last command records argv, working directories, exits, durations, complete
+stdout/stderr, before/after input hashes, wheel/sdist hashes, installed module
+identity, and isolated wheel CLI outcomes outside the checkout. It installs
+fixed build-only dependencies in its dedicated evidence environment. It never
+uses the network for an asset check. Do not commit those local environments or
+machine-path logs. See [validation results](docs/validation.md) and the
+[implementation plan](docs/implementation-plan.md).
+
+Python 3.12 and 3.13 are the locally verified versions; Python 3.11 support is
+declared but not locally run. The GitHub workflow is configuration only until
+actually executed. No local trusted Godot was found on PATH; engine import was
+not run. No 60-fps or GPU-memory guarantee is made.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md),
+[CHANGELOG.md](CHANGELOG.md) and [LICENSE](LICENSE).

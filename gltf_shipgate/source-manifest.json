@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "vendoring": "Byte-for-byte fixed source copies; package namespace added in separate __init__.py files. Unused upstream STL/glTF code remains in fixed modules but is not exposed by this CLI.",
+  "sources": [
+    {
+      "path": "gltf_shipgate/_vendor/mesh_lint/parsers.py",
+      "upstream": "https://github.com/LeeJUNhao791/mesh-lint",
+      "revision": "d760d3baca96a003faa03df6dee1aba75ec801f2",
+      "source_path": "mesh_lint/parsers.py",
+      "sha256": "fa1df59747123ad17181d6a88973cf4bbb803800c8e99b2931acd419f58003b6",
+      "modified": false,
+      "license": "gltf_shipgate/_vendor/mesh_lint/LICENSE",
+      "license_sha256": "d77858babdddba5f2ebd200f9f1f015f3308ebebe9e3f5f6953dfd6f6afb3f90"
+    },
+    {
+      "path": "gltf_shipgate/_vendor/polybudget/glb_parser.py",
+      "upstream": "https://github.com/LeeJUNhao791/polybudget",
+      "revision": "1d226152f1e91140dc6d96e32b5d5f2f0aa0778b",
+      "source_path": "polybudget/glb_parser.py",
+      "sha256": "86bf348cdab15d5c2e683c435764aec52a0ac6c0353a372f973d9fb6e69442bd",
+      "modified": false,
+      "license": "gltf_shipgate/_vendor/polybudget/LICENSE",
+      "license_sha256": "e8f0d3aa1ac1272982b8d6c93f907765b4103b58f05c800b240619696f8dbe33"
+    },
+    {
+      "path": "gltf_shipgate/_vendor/polybudget/errors.py",
+      "upstream": "https://github.com/LeeJUNhao791/polybudget",
+      "revision": "1d226152f1e91140dc6d96e32b5d5f2f0aa0778b",
+      "source_path": "polybudget/errors.py",
+      "sha256": "c4cceebc2a384b7ff119c6eef5b08a9d8a7d286aa698efbd0e8f7034303cba56",
+      "modified": false,
+      "license": "gltf_shipgate/_vendor/polybudget/LICENSE",
+      "license_sha256": "e8f0d3aa1ac1272982b8d6c93f907765b4103b58f05c800b240619696f8dbe33"
+    },
+    {
+      "path": "gltf_shipgate/_vendor/polybudget/texture_probe.py",
+      "upstream": "https://github.com/LeeJUNhao791/polybudget",
+      "revision": "1d226152f1e91140dc6d96e32b5d5f2f0aa0778b",
+      "source_path": "polybudget/texture_probe.py",
+      "sha256": "e61f98c994c88f786e6ae592d5aaf555de8e92fea72456a6c56201b1981fe741",
+      "modified": false,
+      "license": "gltf_shipgate/_vendor/polybudget/LICENSE",
+      "license_sha256": "e8f0d3aa1ac1272982b8d6c93f907765b4103b58f05c800b240619696f8dbe33"
+    }
+  ]
+}

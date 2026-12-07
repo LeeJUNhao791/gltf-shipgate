@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gltf-shipgate"
+version = "0.1.0a1"
+description = "Static GLB dimensions, scene-origin placement and resource checks against an explicit contract"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+authors = [{name = "gltf-shipgate contributors"}]
+dependencies = []
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Programming Language :: Python :: 3",
+  "Topic :: Multimedia :: Graphics :: 3D Modeling",
+]
+
+[project.scripts]
+gltf-shipgate = "gltf_shipgate.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["gltf_shipgate*"]
+
+[tool.setuptools.package-data]
+gltf_shipgate = ["source-manifest.json"]
+"gltf_shipgate._vendor.mesh_lint" = ["LICENSE"]
+"gltf_shipgate._vendor.polybudget" = ["LICENSE"]

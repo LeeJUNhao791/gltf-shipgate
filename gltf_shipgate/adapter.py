@@ -1,0 +1,123 @@
+"""Compose fixed parsers; do not implement a second GLB/geometry decoder."""
+
+import hashlib
+import math
+from pathlib import Path
+import struct
+
+from .errors import GateError
+from ._vendor.mesh_lint.parsers import MAX_GLB_BYTES, MeshParseError, parse_glb
+from ._vendor.polybudget.errors import InputError, bounded_read_bytes, is_reparse_or_symlink, parse_strict_json
+from ._vendor.polybudget.glb_parser import parse_asset
+
+
+def safe_path(path):
+    path = Path(path).absolute()
+    if any(is_reparse_or_symlink(p) for p in (path, *path.parents)):
+        raise GateError("E_UNSAFE_PATH")
+    return path
+
+
+def read_input(path, limit):
+    try:
+        return bounded_read_bytes(safe_path(path), limit, "input")
+    except InputError as exc:
+        raise GateError("E_UNSAFE_PATH" if exc.code == "E_UNSAFE_PATH" else "E_ASSET") from exc
+    except (OSError, ValueError) as exc:
+        if isinstance(exc, GateError):
+            raise
+        raise GateError("E_ASSET") from exc
+
+
+def _validate_node_forest(raw):
+    """Validate all node links before an upstream recursive resource traversal."""
+    try:
+        magic, version, length, size, kind = struct.unpack_from("<4sIII4s", raw)
+        if (magic != b"glTF" or version != 2 or length != len(raw)
+                or kind != b"JSON" or size % 4 or 20 + size > length):
+            raise ValueError("Invalid bounded GLB JSON header")
+        model = parse_strict_json(raw[20:20 + size])
+        if not isinstance(model, dict):
+            raise ValueError("Expected object")
+        nodes = model.get("nodes", [])
+        if not isinstance(nodes, list) or any(not isinstance(n, dict) for n in nodes):
+            raise ValueError("Invalid nodes")
+        parents = [0] * len(nodes)
+        for node in nodes:
+            children = node.get("children", [])
+            if not isinstance(children, list):
+                raise ValueError("Invalid children")
+            for child in children:
+                if type(child) is not int or not 0 <= child < len(nodes) or parents[child]:
+                    raise ValueError("Invalid child index or multiple parents")
+                parents[child] = 1
+        pending = [index for index, count in enumerate(parents) if not count]
+        visited = 0
+        while pending:
+            node = nodes[pending.pop()]
+            visited += 1
+            for child in node.get("children", []):
+                parents[child] -= 1
+                if not parents[child]:
+                    pending.append(child)
+        if visited != len(nodes):
+            raise ValueError("Cycle in node hierarchy")
+    except (InputError, ValueError, TypeError, struct.error, RecursionError) as exc:
+        raise GateError("E_ASSET") from exc
+
+
+def inspect_asset(path):
+    path = safe_path(path)
+    if path.suffix.lower() != ".glb":
+        raise GateError("E_UNSUPPORTED")
+    raw = read_input(path, MAX_GLB_BYTES)
+    digest = hashlib.sha256(raw).hexdigest()
+    _validate_node_forest(raw)
+    try:
+        mesh = parse_glb(path)
+        resource = parse_asset(path)
+    except MeshParseError as exc:
+        text = str(exc).lower()
+        unsupported = any(word in text for word in (
+            "outside static", "unsupported", "single embedded", "external images", "readable png/jpeg",
+        ))
+        raise GateError("E_UNSUPPORTED" if unsupported else "E_ASSET") from exc
+    except InputError as exc:
+        raise GateError("E_UNSAFE_PATH" if exc.code == "E_UNSAFE_PATH" else "E_ASSET") from exc
+    except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, struct.error,
+            RecursionError, OverflowError) as exc:
+        raise GateError("E_ASSET") from exc
+    if (set(resource.extensions_used) | set(resource.extensions_required)) - {"KHR_materials_unlit"}:
+        raise GateError("E_UNSUPPORTED")
+    if (mesh.triangle_count != resource.triangle_count
+            or mesh.primitive_count != resource.draw_call_estimate
+            or resource.asset_sha256 != digest
+            or hashlib.sha256(read_input(path, MAX_GLB_BYTES)).hexdigest() != digest):
+        raise GateError("E_INCONSISTENT")
+
+    low = [math.inf] * 3
+    high = [-math.inf] * 3
+    for triangle in mesh.triangles_mm:
+        for point in triangle:
+            for axis in range(3):
+                low[axis] = min(low[axis], point[axis] / 1000.0)
+                high[axis] = max(high[axis], point[axis] / 1000.0)
+    dimensions = [high[i] - low[i] for i in range(3)]
+    centre = [low[i] / 2 + high[i] / 2 for i in range(3)]
+    if not all(math.isfinite(v) for v in (*low, *high, *dimensions, *centre)):
+        raise GateError("E_ASSET")
+    return digest, {
+        "world_bounds_m": {"min": low, "max": high},
+        "dimensions_m": dimensions,
+        "ground_min_y_m": low[1],
+        "origin_to_center_m": centre,
+        "resources": {
+            "triangles": mesh.triangle_count,
+            "draw_calls_estimate": resource.draw_call_estimate,
+            "max_texture_dimension": resource.max_texture_dimension,
+            "texture_vram_bytes_estimate": resource.total_texture_vram_bytes,
+            "file_bytes": len(raw),
+            "materials_in_file": resource.material_count,
+            "images_in_file": resource.image_count,
+        },
+    }

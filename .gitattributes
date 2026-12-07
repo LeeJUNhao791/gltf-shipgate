@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.glb binary
+gltf_shipgate/_vendor/mesh_lint/parsers.py -text
+gltf_shipgate/_vendor/mesh_lint/LICENSE -text
+gltf_shipgate/_vendor/polybudget/glb_parser.py -text
+gltf_shipgate/_vendor/polybudget/errors.py -text
+gltf_shipgate/_vendor/polybudget/texture_probe.py -text
+gltf_shipgate/_vendor/polybudget/LICENSE -text
+examples/CAD-LICENSE -text

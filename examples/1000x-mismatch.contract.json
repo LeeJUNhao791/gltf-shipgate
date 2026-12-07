@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "dimensions_m": {
+    "expected": [
+      0.001,
+      0.002,
+      0.003
+    ],
+    "tolerance": 1e-06
+  },
+  "ground_min_y_m": {
+    "min": -1e-06,
+    "max": 1e-06
+  },
+  "origin_to_center_m": {
+    "min": [
+      -1e-06,
+      0.999999,
+      -1e-06
+    ],
+    "max": [
+      1e-06,
+      1.000001,
+      1e-06
+    ]
+  },
+  "budgets": {
+    "max_triangles": 12,
+    "max_draw_calls": 1,
+    "max_texture_dimension": 8,
+    "max_texture_vram_bytes": 171,
+    "max_file_bytes": 100000
+  }
+}
