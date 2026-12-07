@@ -49,8 +49,15 @@ python -B -m gltf_shipgate check examples/synthetic-box.glb --contract examples/
 | `budgets.max_triangles` | 当前场景展开后的三角形，重复网格实例分别计数 |
 | `budgets.max_draw_calls` | 按当前场景每个图元实例一次 draw call 估算；运行时批处理/可见性可能不同 |
 | `budgets.max_texture_dimension` | 所有声明的内嵌图像（包括未使用者）的最大边长 |
-| `budgets.max_texture_vram_bytes` | PolyBudget 按每图 `宽×高×4×4/3` 四舍五入后求和，假设 RGBA8 与 mip 链；不是 GPU 实测 |
+| `budgets.max_texture_vram_bytes` | PolyBudget 逐图估算字节数后求和，PNG/JPEG 位深的计算依据见下文 |
 | `budgets.max_file_bytes` | GLB 文件字节数 |
+
+每张 PNG/JPEG 使用 `int(round(width * height * B * (4.0 / 3.0)))`，
+先逐图取整，再对这些整数求和。**16 位 PNG 的 B=8.0 字节/像素**
+（RGBA16）；**其余 PNG/JPEG 的 B=4.0**（RGBA8）。`4.0 / 3.0` 是 mip 链
+估算系数；Python `round` 取最近整数，正好一半时取偶数。因此 4×8 的
+8 位 PNG 估算为 171 字节，16 位 PNG 为 341 字节；各声明两张图时分别为
+342、682 字节。这是基于图像头的估算，不是 GPU 实际分配测量。
 
 单位固定为 **glTF 米、Y 向上、世界 X/Y/Z**，不会套用 CAD 的 Z 向上尺寸。
 这里的 **Pivot 策略**明确指“场景原点到包围盒中心”，不猜测作者的节点

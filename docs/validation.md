@@ -14,8 +14,10 @@ validation handoff. Machine paths and generated environments are excluded from G
 | Identical boundary GREEN | Both methods passed, exit 0 |
 | Node-forest RED | Unused diamond/repeated-child inputs wrongly passed; unused 35-node DAG hit the 5-second test bound; three failures |
 | Identical node-forest GREEN | Three methods passed, including shared root across different scenes, exit 0 |
-| Full suite, Python 3.12.7 | 21 methods passed, exit 0 |
-| Full suite, Python 3.13.15 | 21 methods passed, exit 0 |
+| PNG bit-depth RED | Existing numeric estimates passed; report's universal RGBA8 explanation failed, exit 1 |
+| Identical PNG bit-depth GREEN | One method passed across 8/16-bit PNG and one/two images, exit 0 |
+| Full suite, Python 3.12.7 | 22 methods passed, exit 0 |
+| Full suite, Python 3.13.15 | 22 methods passed, exit 0 |
 
 The suite covers dimensions and 1000× mismatches, ground/origin policy, each
 resource ceiling, real PNG header estimates, malformed GLBs/contracts,
@@ -25,6 +27,12 @@ create-only outputs and input immutability. Methods contain multiple subcases.
 Node-forest regression cases cover inactive diamonds, repeated children, invalid
 indices and cycles. A five-second subprocess deadline on the small DAG control
 prevents a hanging regression test; it is not a processing-time promise.
+PNG cases use complete synthetic 4×8 RGBA PNGs with valid compressed scanlines:
+8-bit/16-bit estimates are 171/341 bytes for one image and 342/682 for two.
+This verifies per-image rounding before summation. Contract limits, process
+exits and formatted report explanations agree; the original numeric/vendor
+behavior remains unchanged. Fresh installed-wheel checks retain the same
+contrast and the independent reviewer's 16-bit repro, with input hashes.
 
 ## Build and isolated wheel
 
@@ -76,6 +84,7 @@ its dedicated environment. Asset CLI processes use no network. Evidence includes
 - `installed-identity-312.stdout.txt`, `installed-identity-313.stdout.txt`: actual installed module locations.
 - `inputs-before.json`, `inputs-after.json`, `outside-inputs-before.json`, `outside-inputs-after.json`: immutability records.
 - `summary.json`: machine-checked outcomes and explicit engine/hosted-CI limits.
+- `png-bit-depth-installed-checks.json`: 8/16-bit and per-image rounding checks, corrected JSON/Markdown basis and input hashes.
 - Create-only per-case JSON/Markdown/SVG bundles under `outside-checkout/`.
 
 The initial handoff also retains `combination-proof.json`, original MeshLint/

@@ -42,5 +42,13 @@
       "license": "gltf_shipgate/_vendor/polybudget/LICENSE",
       "license_sha256": "e8f0d3aa1ac1272982b8d6c93f907765b4103b58f05c800b240619696f8dbe33"
     }
-  ]
+  ],
+  "texture_memory_model": {
+    "source_path": "gltf_shipgate/_vendor/polybudget/texture_probe.py",
+    "png_16_bit_bytes_per_pixel": 8.0,
+    "other_png_and_jpeg_bytes_per_pixel": 4.0,
+    "per_image_bytes": "int(round(width * height * B * (4.0 / 3.0)))",
+    "rounding": "Python round: nearest integer, ties to even; round each image before summing.",
+    "scope": "All declared embedded PNG/JPEG images; header-based estimate, not measured GPU usage."
+  }
 }

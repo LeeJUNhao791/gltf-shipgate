@@ -6,11 +6,12 @@ import struct
 import zlib
 
 
-def png(width=4, height=8):
+def png(width=4, height=8, bit_depth=8):
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    pixels = b"".join(b"\0" + bytes([80, 120, 160, 255]) * width for _ in range(height))
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+    pixel = struct.pack(">4H", *(v * 257 for v in (80, 120, 160, 255))) if bit_depth == 16 else bytes([80, 120, 160, 255])
+    pixels = b"".join(b"\0" + pixel * width for _ in range(height))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, bit_depth, 6, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
 
 

@@ -1,3 +1,4 @@
+import base64
 import copy
 import hashlib
 import io
@@ -13,7 +14,7 @@ from contextlib import redirect_stdout
 from unittest import mock
 import xml.etree.ElementTree as ET
 
-from tests.fixtures import contract, encode, model, write_glb
+from tests.fixtures import contract, encode, model, png, write_glb
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,6 +86,30 @@ class GateTests(unittest.TestCase):
         report, _ = self.run_gate(0)
         self.assertEqual(report["measurements"]["resources"]["texture_vram_bytes_estimate"], 171)
         self.assertEqual(report["measurements"]["resources"]["max_texture_dimension"], 8)
+
+    def test_png_bit_depth_estimates_round_per_image_and_explain_basis(self):
+        reports = []
+        for bit_depth, count, expected in ((8, 1, 171), (16, 1, 341), (8, 2, 342), (16, 2, 682)):
+            with self.subTest(bit_depth=bit_depth, count=count):
+                image = base64.b64encode(png(bit_depth=bit_depth)).decode("ascii")
+                write_glb(self.asset, lambda d: d.update(images=[{"uri": "data:image/png;base64," + image}] * count))
+                output = self.folder / f"png-{bit_depth}-{count}"
+                report, _ = self.run_gate(0 if expected <= 171 else 1, extra=("--out", output))
+                self.assertEqual(report["measurements"]["resources"]["texture_vram_bytes_estimate"], expected)
+                memory = next(c for c in report["checks"] if c["id"] == "max_texture_vram_bytes")
+                self.assertEqual(memory["measured"], expected)
+                self.assertEqual(memory["expected"], {"max": 171})
+                reports.append((report, output))
+                policy = copy.deepcopy(self.policy)
+                policy["budgets"]["max_texture_vram_bytes"] = expected
+                self.run_gate(0, policy)
+        for report, output in reports:
+            basis = next(text for text in report["limitations"] if text.startswith("Texture memory"))
+            self.assertIn("16-bit PNG", basis)
+            self.assertIn("B=8", basis)
+            self.assertIn("B=4", basis)
+            self.assertIn("int(round(width * height * B * (4.0 / 3.0)))", basis)
+            self.assertIn(basis, (output / "report.md").read_text(encoding="utf-8"))
 
     def test_nested_transform_including_rotation_uses_world_frame(self):
         def transformed(doc):

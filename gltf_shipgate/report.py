@@ -9,7 +9,7 @@ LIMITATIONS = [
     "Static embedded GLB 2.0 only; no animation, skin, morph, compressed geometry or external resources.",
     "Metres, world X/Y/Z, Y up; pivot policy is scene-origin to world-AABB-centre, not an inferred author pivot.",
     "Draw calls estimate one per selected-scene primitive instance; runtime batching and visibility can differ.",
-    "Texture memory estimates every declared PNG/JPEG image as RGBA8 plus 4/3 mip chain; not measured GPU usage.",
+    "Texture memory sums per-image int(round(width * height * B * (4.0 / 3.0))) (mip-chain estimate): B=8 bytes/pixel for 16-bit PNG; B=4 for other PNG/JPEG; not measured GPU usage.",
     "Image headers are probed without full pixel decode; this is not complete glTF or image-format validation.",
     "No engine import, GPU, collision, LOD, lighting, visual quality or manufacturing acceptance is implied.",
 ]

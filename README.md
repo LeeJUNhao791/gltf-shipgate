@@ -74,8 +74,17 @@ tolerance is finite and nonnegative. Budget values are integers from 0 to
 | `max_triangles` | Expanded triangle count in the selected scene, including repeated mesh instances |
 | `max_draw_calls` | Estimated one draw call per selected-scene primitive instance; runtime batching/visibility can differ |
 | `max_texture_dimension` | Largest width or height among **all declared embedded images**, including unused images |
-| `max_texture_vram_bytes` | Sum of PolyBudget's per-image rounded `width × height × 4 × 4/3` byte estimates (RGBA8 plus mip chain) |
+| `max_texture_vram_bytes` | Sum of PolyBudget's per-image byte estimates using the PNG/JPEG bit-depth basis below |
 | `max_file_bytes` | GLB file length in bytes |
+
+For each PNG/JPEG image, the estimate is
+`int(round(width * height * B * (4.0 / 3.0)))`, then these per-image integers
+are summed. **B=8.0 bytes/pixel for 16-bit PNG** (RGBA16); **B=4.0 for other
+PNG/JPEG** (RGBA8). The `4.0 / 3.0` factor estimates the mip chain; Python
+`round` takes the nearest integer, with ties to even. A 4×8 image therefore
+estimates 171 bytes at 8-bit PNG and 341 bytes at 16-bit PNG; two declared
+images estimate 342 and 682 bytes respectively. These are header-based
+estimates, not measured GPU allocations.
 
 The origin/AABB-centre convention is this contract's explicit **Pivot policy**.
 It does not infer an author's node pivot, move geometry, rebase an origin or
