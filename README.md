@@ -163,10 +163,11 @@ uses the network for an asset check. Do not commit those local environments or
 machine-path logs. See [validation results](docs/validation.md) and the
 [implementation plan](docs/implementation-plan.md).
 
-Python 3.12 and 3.13 are the locally verified versions; Python 3.11 support is
-declared but not locally run. The GitHub workflow is configuration only until
-actually executed. No local trusted Godot was found on PATH; engine import was
-not run. No 60-fps or GPU-memory guarantee is made.
+Local Windows verification covered Python 3.12 and 3.13. [Hosted CI](https://github.com/LeeJUNhao791/gltf-shipgate/actions/runs/47843322701)
+passed all three Ubuntu Python 3.11/3.12/3.13 jobs: 22 tests, distribution
+builds and an isolated installed-wheel check of the real CAD example.
+Hosted Windows CI and engine import were not run. No local trusted Godot was
+found on PATH; no 60-fps or GPU-memory guarantee is made.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md),
 [CHANGELOG.md](CHANGELOG.md) and [LICENSE](LICENSE).

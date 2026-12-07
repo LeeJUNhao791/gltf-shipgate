@@ -127,9 +127,10 @@ wheel。构建依赖仅装入专用证据环境；检查资产不联网。不要
 和这些环境。见 [验证结果](docs/validation.md) 与
 [实施计划](docs/implementation-plan.md)。
 
-本地验证 Python 3.12/3.13；3.11 仅声明兼容，未实际运行。GitHub workflow
-只是配置，尚未证明远端运行。PATH 中未发现可信 Godot，未做引擎导入；
-没有帧率或 GPU 内存保证。
+本地 Windows 验证覆盖 Python 3.12/3.13。[托管 CI](https://github.com/LeeJUNhao791/gltf-shipgate/actions/runs/47843322701)
+的 Ubuntu × Python 3.11/3.12/3.13 共 3 项任务已通过，包含 22 项测试、
+分发包构建与从已安装 wheel 检查真实 CAD 示例。未运行托管 Windows CI
+或引擎导入；PATH 中未发现可信 Godot，没有帧率或 GPU 内存保证。
 
 贡献、问题反馈和限制说明见 [CONTRIBUTING.md](CONTRIBUTING.md)、
 [SECURITY.md](SECURITY.md)、[CHANGELOG.md](CHANGELOG.md)、[LICENSE](LICENSE)。

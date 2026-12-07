@@ -1,8 +1,10 @@
 # Local validation record
 
-This is a local alpha preview, not a published release or hosted-CI result.
-The local run on 2026-12-07 retained full commands and logs in the separate
-validation handoff. Machine paths and generated environments are excluded from Git.
+This document retains the local alpha validation record from 2026-12-07.
+Full commands and logs remain in the separate validation handoff; machine paths
+and generated environments are excluded from Git. Subsequent [hosted CI](https://github.com/LeeJUNhao791/gltf-shipgate/actions/runs/47843322701)
+passed all three Ubuntu Python 3.11/3.12/3.13 jobs, each running the 22-test suite,
+distribution builds and an isolated installed-wheel check of the real CAD example.
 
 ## Tests and TDD
 
@@ -92,10 +94,11 @@ PolyBudget JSON and TDD RED/GREEN logs. They contain actual local paths and are
 kept outside this repository. Portable revisions, commands and measurements are
 in [combination-proof.md](combination-proof.md).
 
-## Not run
+## Remaining limits
 
-Python 3.11, hosted GitHub Actions, real engine import, GPU execution, CAD
-regeneration and hardware were not run. No trusted Godot was found on PATH.
+Python 3.11 was exercised in hosted Ubuntu CI, not in the earlier local Windows
+validation. Hosted Windows CI, real engine import, GPU execution, CAD regeneration
+and hardware were not run. No trusted Godot was found on PATH.
 Unsupported-profile checks do not establish decoder correctness or universal
 glTF validation. Build logs may state byte-compilation was disabled because
 validation deliberately used `-B`.
