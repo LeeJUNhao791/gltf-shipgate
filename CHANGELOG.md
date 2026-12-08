@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0a2 — Unreleased
+
+- Reject invalid, repeated or non-root node references in every scene before invoking the fixed parsers, including scenes not selected for measurement. Reusing a valid root across separate scenes remains supported.
+
 ## 0.1.0a1 — 2026-12-07
 
 - Initial static GLB contract CLI: explicit dimensions, grounding, scene-origin/AABB-centre placement and resource ceilings.
