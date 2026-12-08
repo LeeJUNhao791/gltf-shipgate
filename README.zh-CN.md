@@ -1,10 +1,19 @@
 # gltf-shipgate
 
-[English](README.md) · Python 3.11+ · MIT · 0.1.0a1
+[English](README.md) · Python 3.11+ · MIT · 0.1.0a2 候选
+
+[![CI](https://github.com/LeeJUNhao791/gltf-shipgate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LeeJUNhao791/gltf-shipgate/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/LeeJUNhao791/gltf-shipgate?include_prereleases)](https://github.com/LeeJUNhao791/gltf-shipgate/releases)
+[![MIT License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 用一份明确合同检查静态 GLB：尺寸、贴地、场景原点与包围盒中心的关系、
 三角形、估算 draw call 和纹理内存。每项 JSON 结果包含实测值、预期值和
 通过/失败状态。核心使用 Python 标准库，检查资产时不访问网络。
+
+![实际运行 pass、fail、unable 三态 CLI 的15秒剪辑文字演示](docs/assets/terminal-demo.gif)
+
+[实际命令、耗时与合成输入哈希](docs/demo.md)。这是 15 秒剪辑文字演示，
+不是实时录屏，也不是引擎交付验收。
 
 ![静态合同检查报告卡](docs/assets/report-card.svg)
 

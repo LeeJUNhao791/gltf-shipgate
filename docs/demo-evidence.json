@@ -1,0 +1,111 @@
+{
+  "edited": true,
+  "screen_recording": false,
+  "new_cli_execution": true,
+  "animation_duration_seconds": 15,
+  "frame_hold_seconds": 5,
+  "execution_method": "source via PYTHONPATH, outside checkout",
+  "source_commit": "162b5d3c9c1fc63b8b30e2a03be24b5b1172657e",
+  "python": "3.11.4",
+  "platform": "Windows",
+  "results": [
+    {
+      "command": [
+        "python",
+        "-B",
+        "-m",
+        "gltf_shipgate",
+        "check",
+        "box.glb",
+        "--contract",
+        "box.contract.json"
+      ],
+      "status": "pass",
+      "exit_code": 0,
+      "elapsed_seconds": 0.3230444999935571,
+      "selected_fields": {
+        "status": "pass",
+        "exit_code": 0,
+        "failed_checks": [],
+        "dimensions_m": [
+          1.0,
+          2.0,
+          3.0
+        ],
+        "errors": []
+      },
+      "raw_record": "demo-pass.json",
+      "stdout_sha256": "2ae2eb34540b171f0e8f52b8153056e86dec68c526e4f052cdb05086d48821e9",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "python",
+        "-B",
+        "-m",
+        "gltf_shipgate",
+        "check",
+        "box.glb",
+        "--contract",
+        "over-budget.contract.json"
+      ],
+      "status": "fail",
+      "exit_code": 1,
+      "elapsed_seconds": 0.28349890001118183,
+      "selected_fields": {
+        "status": "fail",
+        "exit_code": 1,
+        "failed_checks": [
+          "max_triangles"
+        ],
+        "dimensions_m": [
+          1.0,
+          2.0,
+          3.0
+        ],
+        "errors": []
+      },
+      "raw_record": "demo-fail.json",
+      "stdout_sha256": "d485af57a343c2a7abd5c53aa7fb0207f604ba93467f96456b2fc05e74ecb6ca",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "command": [
+        "python",
+        "-B",
+        "-m",
+        "gltf_shipgate",
+        "check",
+        "unsupported.glb",
+        "--contract",
+        "box.contract.json"
+      ],
+      "status": "unable",
+      "exit_code": 2,
+      "elapsed_seconds": 0.17966180000803433,
+      "selected_fields": {
+        "status": "unable",
+        "exit_code": 2,
+        "failed_checks": [],
+        "dimensions_m": null,
+        "errors": [
+          "E_UNSUPPORTED"
+        ]
+      },
+      "raw_record": "demo-unable.json",
+      "stdout_sha256": "94e9cfd6749424a5dc8e3e3ba5db0fe7438659c2ccf3d888b2baa2851bf1afdc",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "total_cli_seconds": 0.7862052000127733,
+  "input_sha256": {
+    "box.contract.json": "50f02c4517c4cb77ab461e4401017a57cb2bac24a112e6261f68239a30152fc0",
+    "box.glb": "f52347736f808062aed30533225ebee0e7b3ab3c226b511c36f72752f1b8d41a",
+    "over-budget.contract.json": "8232b6d584a6460f85aaa40626a00379653e2d1bee28a286bd0737187b16e4f2",
+    "unsupported.glb": "cc89a7ac93d6e78c1d01a7bf169d70277eb25457412a5c7215520280d2296d43"
+  },
+  "inputs_unchanged": true,
+  "raw_records_bundled": false,
+  "raw_record_directory": "portfolio-execution-20261208/maintenance/gltf-shipgate",
+  "engine_gpu_run": false
+}

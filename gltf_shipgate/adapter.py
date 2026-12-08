@@ -51,7 +51,8 @@ def _validate_node_forest(raw):
                 if type(child) is not int or not 0 <= child < len(nodes) or parents[child]:
                     raise ValueError("Invalid child index or multiple parents")
                 parents[child] = 1
-        pending = [index for index, count in enumerate(parents) if not count]
+        roots = {index for index, count in enumerate(parents) if not count}
+        pending = list(roots)
         visited = 0
         while pending:
             node = nodes[pending.pop()]
@@ -62,6 +63,18 @@ def _validate_node_forest(raw):
                     pending.append(child)
         if visited != len(nodes):
             raise ValueError("Cycle in node hierarchy")
+        scenes = model.get("scenes", [])
+        if not isinstance(scenes, list) or any(not isinstance(scene, dict) for scene in scenes):
+            raise ValueError("Invalid scenes")
+        for scene in scenes:
+            scene_roots = scene.get("nodes", [])
+            if not isinstance(scene_roots, list):
+                raise ValueError("Invalid scene roots")
+            seen = set()
+            for root in scene_roots:
+                if type(root) is not int or root not in roots or root in seen:
+                    raise ValueError("Invalid or repeated scene root")
+                seen.add(root)
     except (InputError, ValueError, TypeError, struct.error, RecursionError) as exc:
         raise GateError("E_ASSET") from exc
 

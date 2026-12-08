@@ -160,6 +160,20 @@ class GateTests(unittest.TestCase):
         write_glb(self.asset, unused_dag)
         self.run_gate(2, timeout=5)
 
+    def test_invalid_roots_in_unselected_scenes_are_unable(self):
+        for roots in ([True], [0.0], [-1], [99], [0, 0], [1], "0"):
+            with self.subTest(roots=roots):
+                def invalid_scene(doc):
+                    doc["nodes"].extend([{"mesh": 0}, {"children": [1]}])
+                    doc["scenes"].append({"nodes": roots})
+                write_glb(self.asset, invalid_scene)
+                report, _ = self.run_gate(2)
+                self.assertEqual(report["errors"][0]["code"], "E_ASSET")
+
+    def test_empty_unselected_scenes_are_valid(self):
+        write_glb(self.asset, lambda d: d["scenes"].extend([{}, {"nodes": []}]))
+        self.run_gate(0)
+
     def test_same_root_in_different_scenes_is_valid(self):
         write_glb(self.asset, lambda d: d["scenes"].append({"nodes": [0]}))
         self.run_gate(0)
