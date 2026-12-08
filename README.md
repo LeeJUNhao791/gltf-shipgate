@@ -1,11 +1,20 @@
 # gltf-shipgate
 
-[简体中文](README.zh-CN.md) · Python 3.11+ · MIT · 0.1.0a1
+[简体中文](README.zh-CN.md) · Python 3.11+ · MIT · 0.1.0a2 candidate
+
+[![CI](https://github.com/LeeJUNhao791/gltf-shipgate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LeeJUNhao791/gltf-shipgate/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/LeeJUNhao791/gltf-shipgate?include_prereleases)](https://github.com/LeeJUNhao791/gltf-shipgate/releases)
+[![MIT License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 Check a static GLB against one explicit contract: dimensions, ground placement,
 scene-origin/AABB-centre placement, triangles, estimated draw calls and texture
 memory. Each JSON check contains its measured value, expected value and result.
 The core has no third-party installation dependencies and makes no network requests.
+
+![15-second edited transcript of actual pass, fail and unable CLI checks](docs/assets/terminal-demo.gif)
+
+[Actual commands, timings and synthetic input hashes](docs/demo.md). This is a
+15-second edited transcript, not a real-time screen recording or engine acceptance.
 
 ![Example static contract report card](docs/assets/report-card.svg)
 
