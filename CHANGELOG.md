@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0a2 — Unreleased
+## 0.1.0a2 — 2026-12-08
 
 - Reject invalid, repeated or non-root node references in every scene before invoking the fixed parsers, including scenes not selected for measurement. Reusing a valid root across separate scenes remains supported.
 - Add homepage CI/release/license links and an edited three-outcome CLI transcript with actual timings and unchanged synthetic input hashes.
