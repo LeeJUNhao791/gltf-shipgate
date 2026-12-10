@@ -158,6 +158,10 @@ explicit policy/report is useful without replacing either parser.
 
 ## Verification
 
+The independent [released glstage runtime preview gate](docs/glstage-ci.md)
+checks the maintained real CAD example on pull requests and retains reports even
+on failure. Its expected negative controls are separate from the real asset gate.
+
 ```sh
 python -B -m unittest discover -s tests -v
 python -B -m examples.generate new-example-directory

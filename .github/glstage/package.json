@@ -1,0 +1,7 @@
+{
+  "name": "gltf-shipgate-glstage-ci",
+  "private": true,
+  "devDependencies": {
+    "glstage": "https://github.com/LeeJUNhao791/glstage/releases/download/v0.1.0-preview.1/glstage-0.1.0-preview.1.tgz"
+  }
+}

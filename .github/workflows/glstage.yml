@@ -1,0 +1,48 @@
+name: GLB runtime preview
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  glstage:
+    name: glstage / ${{ matrix.check }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [asset-gate, expected-controls]
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.github/glstage/.browsers
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.14.0'
+      - name: Install locked release (network setup)
+        shell: bash
+        run: |
+          mkdir -p reports/glstage
+          npm ci --prefix .github/glstage --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org 2>&1 | tee reports/glstage/install.log
+      - name: Install pinned Chromium and OS dependencies (network setup)
+        shell: bash
+        run: |
+          node .github/glstage/node_modules/playwright/cli.js install --with-deps chromium --only-shell 2>&1 | tee reports/glstage/browser-install.log
+      - name: Gate the maintained real CAD example
+        if: matrix.check == 'asset-gate'
+        run: node .github/glstage/check.mjs examples/ribbed-bracket.glb reports/glstage/asset
+      - name: Assert expected pass, content fail and unsupported outcomes
+        if: matrix.check == 'expected-controls'
+        run: node --test .github/glstage/controls.test.mjs
+      - name: Retain reports, views and raw process/setup logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: glstage-${{ matrix.check }}
+          path: reports/glstage/
+          if-no-files-found: error
+          retention-days: 14
