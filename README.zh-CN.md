@@ -124,6 +124,9 @@ PolyBudget 资源检查返回 0 的差异，以及统一明确合同的价值。
 
 ## 验证
 
+独立的[已发布 glstage 运行时预览门禁](docs/glstage-ci.zh-CN.md)会在 PR 中检查
+已有真实 CAD 示例，失败也保留报告；预期负例控制与真实资产门禁分开运行。
+
 ```sh
 python -B -m unittest discover -s tests -v
 python -B -m examples.generate new-example-directory
