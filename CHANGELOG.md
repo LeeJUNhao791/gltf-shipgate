@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Integrate an independent `glstage 0.1.0-preview.1` runtime preview CI gate for the maintained real CAD example (`examples/ribbed-bracket.glb`) and expected negative controls via `.github/workflows/glstage.yml` and `.github/glstage/`, with reproduction and evidence docs in `docs/glstage-ci.md` and `docs/glstage-ci.zh-CN.md`.
+- Remove the stale `candidate` / `候选` suffix from the `0.1.0a2` release label in `README.md` and `README.zh-CN.md`.
+
 ## 0.1.0a2 — 2026-12-08
 
 - Reject invalid, repeated or non-root node references in every scene before invoking the fixed parsers, including scenes not selected for measurement. Reusing a valid root across separate scenes remains supported.

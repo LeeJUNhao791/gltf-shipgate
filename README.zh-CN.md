@@ -1,6 +1,6 @@
 # gltf-shipgate
 
-[English](README.md) · Python 3.11+ · MIT · 0.1.0a2 候选
+[English](README.md) · Python 3.11+ · MIT · 0.1.0a2
 
 [![CI](https://github.com/LeeJUNhao791/gltf-shipgate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LeeJUNhao791/gltf-shipgate/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/LeeJUNhao791/gltf-shipgate?include_prereleases)](https://github.com/LeeJUNhao791/gltf-shipgate/releases)
