@@ -1,7 +1,7 @@
 """Public, path-free errors at input/output boundaries."""
 
 MESSAGES = {
-    "E_ARGUMENT": "Expected check ASSET --contract CONTRACT.json [--out NEW_DIR].",
+    "E_ARGUMENT": "Expected check ASSET --contract CONTRACT.json [--out NEW_DIR] [--repair-plan].",
     "E_CONTRACT": "Contract is unreadable, invalid, or outside schema version 1.",
     "E_ASSET": "Asset is unreadable or malformed.",
     "E_UNSUPPORTED": "Asset is outside the static embedded uncompressed GLB 2.0 profile.",

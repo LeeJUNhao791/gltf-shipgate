@@ -26,6 +26,7 @@ GPU 性能、碰撞体、LOD 或制造验收。
 python -m pip install .
 python -B -m gltf_shipgate check examples/ribbed-bracket.glb --contract examples/ribbed-bracket.contract.json
 python -B -m gltf_shipgate check examples/synthetic-box.glb --contract examples/box.contract.json --out new-report
+python -B -m gltf_shipgate check examples/synthetic-floating.glb --contract examples/box.contract.json --repair-plan
 ```
 
 安装后也可用 `gltf-shipgate` 命令。必须指定合同，没有隐藏的引擎预设。
@@ -42,6 +43,37 @@ python -B -m gltf_shipgate check examples/synthetic-box.glb --contract examples/
 `report.json`、`report.md`、`report-card.svg`。已有文件、目录及空目录均拒绝
 覆盖；父目录必须已存在。不会修改资产。写入时若存储失败，可能留下本次
 新建的部分目录；重试需另选输出路径。
+
+### 确定性修复计划（`--repair-plan`）
+
+添加 `--repair-plan` 可在标准输出 JSON 中附带确定性的 `repair_plan` 对象（配合
+`--out` 时同时写入 `repair-plan.json`），且始终不修改输入 GLB。检查通过时输出
+`needs_repair: false` 与空 `actions`；`unable` 结果不生成修复计划（`null`）。
+检查失败时按顺序输出精确数值修复动作（`uniform_scale`、`non_uniform_scale`、
+`translate_y`、`translate_xz`、`decimate_mesh`、`merge_primitives`、
+`downscale_textures`、`reduce_file_size`），便于自动化或 AI 3D 代理消费：
+
+```json
+{
+  "schema_version": "1.0",
+  "needs_repair": true,
+  "actions": [
+    {
+      "id": "translate-y",
+      "check": "ground_min_y_m",
+      "severity": "error",
+      "target": "scene_root",
+      "operation": "translate_y",
+      "parameters": {
+        "delta_y": -0.2,
+        "measured_min_y_m": 0.2,
+        "target_min_y_m": 0.0
+      },
+      "rationale": "World min Y (0.2 m) is outside [-1e-06, 1e-06] m; translate scene along Y by -0.2 m."
+    }
+  ]
+}
+```
 
 ## 合同含义
 

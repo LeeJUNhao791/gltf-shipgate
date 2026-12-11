@@ -28,6 +28,7 @@ performance, collision, LOD or manufacturing acceptance.
 python -m pip install .
 python -B -m gltf_shipgate check examples/ribbed-bracket.glb --contract examples/ribbed-bracket.contract.json
 python -B -m gltf_shipgate check examples/synthetic-box.glb --contract examples/box.contract.json --out new-report
+python -B -m gltf_shipgate check examples/synthetic-floating.glb --contract examples/box.contract.json --repair-plan
 ```
 
 The installed `gltf-shipgate` command is equivalent to `python -m gltf_shipgate`.
@@ -47,6 +48,39 @@ creates `report.json`, `report.md` and `report-card.svg` in a **new** directory.
 Existing files, nonempty directories and empty directories are refused. The
 parent must already exist. No asset is rewritten. If storage fails during
 writing, a partial new directory may remain; choose a new output path on retry.
+
+### Machine-readable repair plan (`--repair-plan`)
+
+Pass `--repair-plan` to include a deterministic `repair_plan` object in stdout
+JSON (and write `repair-plan.json` when `--out` is also specified) without
+modifying the input GLB. Passing models emit `needs_repair: false` and
+`actions: []`; `unable` results withhold the plan (`null`). Failed checks emit
+ordered, exact numeric actions (`uniform_scale`, `non_uniform_scale`,
+`translate_y`, `translate_xz`, `decimate_mesh`, `merge_primitives`,
+`downscale_textures`, `reduce_file_size`) for automated or AI-assisted repair
+loops:
+
+```json
+{
+  "schema_version": "1.0",
+  "needs_repair": true,
+  "actions": [
+    {
+      "id": "translate-y",
+      "check": "ground_min_y_m",
+      "severity": "error",
+      "target": "scene_root",
+      "operation": "translate_y",
+      "parameters": {
+        "delta_y": -0.2,
+        "measured_min_y_m": 0.2,
+        "target_min_y_m": 0.0
+      },
+      "rationale": "World min Y (0.2 m) is outside [-1e-06, 1e-06] m; translate scene along Y by -0.2 m."
+    }
+  ]
+}
+```
 
 ## Contract schema 1
 
