@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0a3 — 2026-12-12
 
 - Add deterministic, read-only `--repair-plan` output (`gltf_shipgate/repair_plan.py`) to `gltf_shipgate check`, emitting ordered numeric repair actions (`schema_version: "1.0"`) in stdout JSON and `repair-plan.json` under `--out` without modifying input GLB files.
 - Add offline `--repair-plan` verification and artifact upload to `.github/workflows/ci.yml`, plus an end-to-end closed-loop example and `glstage-diff` PR workflow template under `examples/repair-loop/` (`run-repair-loop.py`, `pr-gate.yml.example`, `README.md`) with unit test coverage in `tests/test_repair_loop.py`.

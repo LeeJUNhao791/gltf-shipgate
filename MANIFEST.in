@@ -1,7 +1,7 @@
 include README.zh-CN.md CHANGELOG.md CONTRIBUTING.md SECURITY.md
 recursive-include docs *.md *.json *.svg *.gif
-recursive-include examples *.py *.json *.glb CAD-LICENSE
+recursive-include examples *.py *.json *.glb *.md *.example CAD-LICENSE
 recursive-include tests *.py
 recursive-include scripts *.py
-recursive-include .github *.md *.yml
+recursive-include .github *.md *.yml *.json *.mjs
 include .gitattributes .gitignore
