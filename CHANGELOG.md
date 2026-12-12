@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Add deterministic, read-only `--repair-plan` output (`gltf_shipgate/repair_plan.py`) to `gltf_shipgate check`, emitting ordered numeric repair actions (`schema_version: "1.0"`) in stdout JSON and `repair-plan.json` under `--out` without modifying input GLB files.
+- Add offline `--repair-plan` verification and artifact upload to `.github/workflows/ci.yml`, plus an end-to-end closed-loop example and `glstage-diff` PR workflow template under `examples/repair-loop/` (`run-repair-loop.py`, `pr-gate.yml.example`, `README.md`) with unit test coverage in `tests/test_repair_loop.py`.
 - Integrate an independent `glstage 0.1.0-preview.1` runtime preview CI gate for the maintained real CAD example (`examples/ribbed-bracket.glb`) and expected negative controls via `.github/workflows/glstage.yml` and `.github/glstage/`, with reproduction and evidence docs in `docs/glstage-ci.md` and `docs/glstage-ci.zh-CN.md`.
 - Remove the stale `candidate` / `候选` suffix from the `0.1.0a2` release label in `README.md` and `README.zh-CN.md`.
 

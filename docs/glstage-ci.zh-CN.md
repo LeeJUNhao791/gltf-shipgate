@@ -78,3 +78,20 @@ HTML，图片与页面的相对目录须保持在一起；报告可离线打开�
 成功加载并得到七个视图，不表示预期外观、实体 GPU/设备兼容、动画播放或引擎验收。
 原有尺寸和资源静态契约继续由 Python 工作流独立检查。本地复现不能证明托管 PR CI
 已经执行，需查看确切 PR 的检查记录。
+
+## 闭环修复与 7 视图 PR 对比（`--repair-plan` + `glstage-diff`）
+
+Python [静态检查工作流](../.github/workflows/ci.yml) 会离线验证
+`gltf-shipgate check --repair-plan` 在 `examples/ribbed-bracket.glb`（通过，
+`needs_repair: false`）与 `examples/synthetic-floating.glb`（预期失败并输出
+`repair-plan.json`）上的表现，并运行 [examples/repair-loop/](../examples/repair-loop/README.md)
+闭环示例：
+
+- [run-repair-loop.py](../examples/repair-loop/run-repair-loop.py)：离线演示脚本，
+  生成合成异常 GLB、产出 `repair-plan.json`（退出码 `1`）、在不改写原文件的前提下应用
+  确定性场景根节点变换生成新 GLB，并重新检查通过（退出码 `0`）。
+- [pr-gate.yml.example](../examples/repair-loop/pr-gate.yml.example)：可复用的
+  GitHub Actions PR 门禁模板，串联 `gltf-shipgate --repair-plan` 与 `glstage` /
+  `glstage-diff`（输出 `diff.json` 与 `pr-comment.md`，需 `glstage >= 0.1.0-preview.2`）。
+  仓库当前线上 `.github/workflows/glstage.yml` 仍固定在已发布的 `v0.1.0-preview.1`
+  tarball，待 `v0.1.0-preview.2` 发布后再升级。

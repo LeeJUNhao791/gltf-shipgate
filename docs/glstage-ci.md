@@ -91,3 +91,22 @@ not establish intended appearance, physical GPU/device compatibility, animation
 playback, or engine acceptance. Original static dimension/resource contracts
 remain independently enforced by the Python workflow. Local reproduction is
 not evidence that hosted pull-request CI ran; inspect the exact PR check runs.
+
+## Closed-loop repair and 7-view PR comparison (`--repair-plan` + `glstage-diff`)
+
+The Python [Static checks workflow](../.github/workflows/ci.yml) verifies
+`gltf-shipgate check --repair-plan` offline against both `examples/ribbed-bracket.glb`
+(pass, `needs_repair: false`) and `examples/synthetic-floating.glb` (expected fail,
+emitting `repair-plan.json`), and exercises the closed-loop example under
+[examples/repair-loop/](../examples/repair-loop/README.md):
+
+- [run-repair-loop.py](../examples/repair-loop/run-repair-loop.py): offline demo
+  that generates a synthetic broken GLB, captures `repair-plan.json` (exit `1`),
+  applies the deterministic scene-root transform into a new GLB without mutating
+  the input, and re-gates to exit `0`.
+- [pr-gate.yml.example](../examples/repair-loop/pr-gate.yml.example): copyable
+  GitHub Actions PR workflow template pairing `gltf-shipgate --repair-plan` with
+  `glstage` and `glstage-diff` (`diff.json` + `pr-comment.md`, available in
+  `glstage >= 0.1.0-preview.2`). The live `.github/workflows/glstage.yml` gate
+  remains pinned to the published `v0.1.0-preview.1` release tarball until
+  `v0.1.0-preview.2` is published.

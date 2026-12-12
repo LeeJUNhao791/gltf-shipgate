@@ -1,0 +1,101 @@
+# Example GitHub Actions PR gate combining:
+#   1. gltf-shipgate static contract checks + deterministic --repair-plan
+#   2. glstage 7-view runtime preview rendering
+#   3. glstage-diff offline before/after comparison (pr-comment.md + diff.json)
+#
+# Note: `glstage-diff` requires `glstage >= 0.1.0-preview.2`.
+# Copy this template to `.github/workflows/pr-gate.yml` once you install a
+# glstage release that ships `glstage-diff`, and adjust ASSET_PATH / CONTRACT_PATH.
+
+name: 3D Asset PR Gate (Static Repair Plan + 7-View Diff)
+
+on:
+  pull_request:
+    paths:
+      - 'assets/**/*.glb'
+      - 'contracts/**/*.json'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  ASSET_PATH: assets/model.glb
+  CONTRACT_PATH: contracts/model.contract.json
+
+jobs:
+  asset-pr-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout PR head (with base ref available)
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install gltf-shipgate
+        run: python -m pip install gltf-shipgate
+
+      - name: Extract base branch asset (before.glb)
+        shell: bash
+        run: |
+          mkdir -p reports/pr-gate
+          git show "origin/${GITHUB_BASE_REF}:${ASSET_PATH}" > reports/pr-gate/before.glb
+
+      - name: Static contract check with --repair-plan (PR head)
+        id: static_gate
+        shell: bash
+        run: |
+          set +e
+          python -B -m gltf_shipgate check "${ASSET_PATH}" \
+            --contract "${CONTRACT_PATH}" \
+            --repair-plan \
+            --out reports/pr-gate/after-static > reports/pr-gate/after-static-stdout.json
+          STATUS=$?
+          echo "exit_code=${STATUS}" >> "$GITHUB_OUTPUT"
+          if [ -f reports/pr-gate/after-static/repair-plan.json ]; then
+            echo "## gltf-shipgate Repair Plan" >> "$GITHUB_STEP_SUMMARY"
+            echo '```json' >> "$GITHUB_STEP_SUMMARY"
+            cat reports/pr-gate/after-static/repair-plan.json >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 0
+
+      - name: Setup Node.js for glstage (>= 0.1.0-preview.2)
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.14.0'
+
+      - name: Render 7-view previews and compute offline glstage-diff
+        shell: bash
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.glstage-browsers
+        run: |
+          # Install glstage >= 0.1.0-preview.2 from your pinned lockfile or release tarball
+          npx --no-install glstage reports/pr-gate/before.glb --out reports/pr-gate/before-render
+          npx --no-install glstage "${ASSET_PATH}" --out reports/pr-gate/after-render
+          npx --no-install glstage-diff \
+            reports/pr-gate/before-render \
+            reports/pr-gate/after-render \
+            --out reports/pr-gate/diff-out > reports/pr-gate/diff-stdout.json
+          cat reports/pr-gate/diff-out/pr-comment.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload static reports, repair plan, renders, and 7-view diff
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: asset-pr-gate-reports
+          path: reports/pr-gate/
+          retention-days: 14
+
+      - name: Enforce static contract gate
+        if: steps.static_gate.outputs.exit_code != '0'
+        run: |
+          echo "Static contract gate failed (exit ${{ steps.static_gate.outputs.exit_code }}). Inspect repair-plan.json in the job summary or artifact."
+          exit ${{ steps.static_gate.outputs.exit_code }}
