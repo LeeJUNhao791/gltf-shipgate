@@ -154,6 +154,21 @@ CAD 尺寸为 57/29/35 mm；转换后的 **GLB** 为 **0.057/0.035/0.029 m**。
 [组合验证](docs/combination-proof.md) 保留了 MeshLint 默认偏心检查返回 1、
 PolyBudget 资源检查返回 0 的差异，以及统一明确合同的价值。
 
+## Stdio MCP 服务（`shipgate-mcp`）
+
+AI 3D 建模代理（如 `sculta`、Blender MCP、Claude Code 或 Cursor）可通过标准 JSON-RPC 2.0 stdio 在不修改原资产的前提下调用几何门禁与 7 视图视觉对比：
+
+```sh
+python -B -m gltf_shipgate.mcp_server
+# 或安装后直接执行：
+shipgate-mcp
+```
+
+提供两个严格只读工具：
+
+- `shipgate_audit_and_plan(asset_path, contract_path, include_repair_plan=True)`：返回静态几何/预算检查结果与确定性 `--repair-plan` 修复步骤。
+- `glstage_render_diff(before_report_dir, after_report_dir)`：在隔离临时目录中调用 `glstage-diff` 并返回 7 视图视觉差异 JSON 与 `pr-comment.md`（若本机未安装 `glstage-diff` 则诚实返回 `status: "unable"`）。
+
 ## 验证
 
 独立的[已发布 glstage 运行时预览门禁](docs/glstage-ci.zh-CN.md)会在 PR 中检查

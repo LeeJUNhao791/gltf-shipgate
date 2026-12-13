@@ -190,6 +190,21 @@ The initial [combination proof](docs/combination-proof.md) explains why MeshLint
 default off-centre finding and PolyBudget's resource pass differ, and why one
 explicit policy/report is useful without replacing either parser.
 
+## Stdio MCP Server (`shipgate-mcp`)
+
+AI 3D modeling agents (such as `sculta`, Blender MCP, Claude Code, or Cursor) can invoke `gltf-shipgate` and `glstage-diff` over line-delimited JSON-RPC 2.0 stdio without mutating assets:
+
+```sh
+python -B -m gltf_shipgate.mcp_server
+# or after pip install:
+shipgate-mcp
+```
+
+Exposed strictly read-only tools:
+
+- `shipgate_audit_and_plan(asset_path, contract_path, include_repair_plan=True)`: returns static geometry/budget checks plus deterministic `--repair-plan` actions.
+- `glstage_render_diff(before_report_dir, after_report_dir)`: runs `glstage-diff` in an isolated temporary directory and returns structured 7-view diff JSON and `pr-comment.md` (returning `status: "unable"` if `glstage-diff` is not installed).
+
 ## Verification
 
 The independent [released glstage runtime preview gate](docs/glstage-ci.md)

@@ -21,6 +21,7 @@ classifiers = [
 
 [project.scripts]
 gltf-shipgate = "gltf_shipgate.cli:main"
+shipgate-mcp = "gltf_shipgate.mcp_server:main"
 
 [tool.setuptools.packages.find]
 include = ["gltf_shipgate*"]

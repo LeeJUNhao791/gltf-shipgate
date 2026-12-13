@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (2026-12-13)
+
+- Add a strictly read-only, zero-dependency stdio JSON-RPC 2.0 MCP server (`gltf_shipgate/mcp_server.py`, console entry point `shipgate-mcp`) exposing `shipgate_audit_and_plan` and `glstage_render_diff`, with subprocess contract tests in `tests/test_mcp_server.py` and bilingual README usage docs. Existing CLI, `--repair-plan`, and exit-code contracts remain unchanged.
+
 ## 0.1.0a3 — 2026-12-12
 
 - Add deterministic, read-only `--repair-plan` output (`gltf_shipgate/repair_plan.py`) to `gltf_shipgate check`, emitting ordered numeric repair actions (`schema_version: "1.0"`) in stdout JSON and `repair-plan.json` under `--out` without modifying input GLB files.
