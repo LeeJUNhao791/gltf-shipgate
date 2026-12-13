@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,6 +16,93 @@ from gltf_shipgate.mcp_server import audit_and_plan, render_diff
 from tests.fixtures import contract, write_glb
 
 ROOT = Path(__file__).resolve().parents[1]
+SIBLING_GLSTAGE_DIFF = ROOT.parent / "glstage" / "bin" / "glstage-diff.js"
+NODE_BIN = shutil.which("node")
+STANDARD_VIEWS = ("front", "back", "left", "right", "top", "bottom", "isometric")
+
+
+def _write_minimal_glstage_report_dir(
+    report_dir: Path,
+    *,
+    asset_tag: str,
+    view_overrides: dict[str, tuple[str, dict[str, float]]] | None = None,
+) -> None:
+    report_dir.mkdir(parents=True, exist_ok=True)
+    views_dir = report_dir / "views"
+    views_dir.mkdir(parents=True, exist_ok=True)
+    overrides = view_overrides or {}
+    views = []
+    for name in STANDARD_VIEWS:
+        tag, pixel_stats = overrides.get(
+            name,
+            (f"{asset_tag}-{name}", {"foregroundFraction": 0.25, "darkFraction": 0.1}),
+        )
+        png_bytes = b"\x89PNG\r\n\x1a\n" + tag.encode("utf-8")
+        rel_file = f"views/{name}.png"
+        (report_dir / rel_file).write_bytes(png_bytes)
+        views.append(
+            {
+                "name": name,
+                "file": rel_file,
+                "sha256": hashlib.sha256(png_bytes).hexdigest(),
+                "pixelStats": pixel_stats,
+            }
+        )
+
+    asset_sha = hashlib.sha256(asset_tag.encode("utf-8")).hexdigest()
+    report = {
+        "schemaVersion": 1,
+        "tool": {"name": "glstage", "version": "0.1.0-preview.2"},
+        "status": "pass",
+        "exitCode": 0,
+        "environment": {
+            "node": "v22.14.0",
+            "platform": "win32",
+            "arch": "x64",
+            "osRelease": "test",
+            "playwright": "1.65.2",
+            "three": "0.187.0",
+            "browserVersion": "159.0.8154.6",
+            "browserRevision": "1255",
+            "browserExecutable": "/synthetic/chromium",
+            "browserCommandLine": ["/synthetic/chromium", "--headless"],
+            "browserSha256": "a" * 64,
+            "renderer": "SwiftShader",
+            "vendor": "Google Inc.",
+            "webgl": "WebGL 2.0",
+            "softwareRenderer": True,
+        },
+        "settings": {
+            "width": 640,
+            "height": 640,
+            "deviceScaleFactor": 1,
+            "background": "#eeeeee",
+            "cameraFov": 45,
+            "framingMargin": 1.25,
+            "pose": "initial",
+            "lights": {"hemisphere": 2, "key": 3, "fill": 1.5},
+            "chromiumArgs": [
+                "--enable-automation",
+                "--use-angle=swiftshader",
+                "--enable-unsafe-swiftshader",
+            ],
+        },
+        "input": {
+            "path": str(report_dir / "model.glb"),
+            "bytes": 1024,
+            "sha256Before": asset_sha,
+            "sha256After": asset_sha,
+            "unchanged": True,
+        },
+        "decoders": {
+            "draco": {"kind": "mesh", "status": "not-used", "attempted": 0, "succeeded": 0, "errors": []},
+            "ktx2": {"kind": "texture", "status": "not-used", "attempted": 0, "succeeded": 0, "errors": []},
+        },
+        "errors": [],
+        "warnings": [],
+        "views": views,
+    }
+    (report_dir / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 
 class ShipgateMcpTests(unittest.TestCase):
@@ -128,6 +217,69 @@ class ShipgateMcpTests(unittest.TestCase):
             self.assertEqual(res["exit_code"], 0)
             self.assertEqual(res["diff"]["verdict"], "unchanged")
             self.assertIn("All 7 views unchanged.", res["pr_comment_markdown"])
+
+    @unittest.skipUnless(
+        NODE_BIN is not None and SIBLING_GLSTAGE_DIFF.is_file(),
+        "Requires node and sibling glstage/bin/glstage-diff.js",
+    )
+    def test_glstage_render_diff_real_sibling_cli(self) -> None:
+        assert NODE_BIN is not None
+        with tempfile.TemporaryDirectory(prefix="shipgate-mcp-diff-real-") as tmp:
+            folder = Path(tmp)
+            before_dir = folder / "before"
+            after_dir = folder / "after"
+
+            _write_minimal_glstage_report_dir(before_dir, asset_tag="asset-v1")
+            after_overrides = {
+                name: (f"asset-v1-{name}", {"foregroundFraction": 0.25, "darkFraction": 0.1})
+                for name in STANDARD_VIEWS
+            }
+            after_overrides["front"] = (
+                "asset-v2-front-fixed",
+                {"foregroundFraction": 0.4, "darkFraction": 0.05},
+            )
+            _write_minimal_glstage_report_dir(
+                after_dir,
+                asset_tag="asset-v2",
+                view_overrides=after_overrides,
+            )
+
+            before_raw = (before_dir / "report.json").read_bytes()
+            after_raw = (after_dir / "report.json").read_bytes()
+
+            res = render_diff(
+                str(before_dir),
+                str(after_dir),
+                glstage_diff_cmd=[NODE_BIN, str(SIBLING_GLSTAGE_DIFF)],
+            )
+
+            self.assertEqual(res["status"], "pass", msg=res.get("errors"))
+            self.assertEqual(res["exit_code"], 0)
+            self.assertEqual(res["errors"], [])
+
+            diff = res["diff"]
+            self.assertIsInstance(diff, dict)
+            self.assertEqual(diff["schemaVersion"], 1)
+            self.assertEqual(diff["tool"], "glstage-diff")
+            self.assertEqual(diff["status"]["transition"], "pass -> pass")
+            self.assertTrue(diff["asset"]["changed"])
+            self.assertEqual(diff["summary"]["changedViews"], 1)
+            self.assertEqual(diff["summary"]["unchangedViews"], 6)
+            self.assertEqual(len(diff["views"]), 7)
+
+            front = next(view for view in diff["views"] if view["name"] == "front")
+            self.assertEqual(front["status"], "changed")
+            self.assertEqual(front["pixelStatsDelta"]["foregroundFractionDelta"], 0.15)
+            self.assertEqual(front["pixelStatsDelta"]["darkFractionDelta"], -0.05)
+
+            pr_md = res["pr_comment_markdown"]
+            self.assertIsInstance(pr_md, str)
+            self.assertTrue(pr_md.strip())
+            self.assertIn("## glstage 7-View Comparison", pr_md)
+            self.assertIn("Summary: 1 changed, 6 unchanged, 0 added, 0 removed, 0 missing.", pr_md)
+
+            self.assertEqual((before_dir / "report.json").read_bytes(), before_raw)
+            self.assertEqual((after_dir / "report.json").read_bytes(), after_raw)
 
 
 if __name__ == "__main__":

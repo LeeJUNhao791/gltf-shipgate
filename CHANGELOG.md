@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased (2026-12-13)
+## 0.1.0a4 — 2026-12-13
 
-- Add a strictly read-only, zero-dependency stdio JSON-RPC 2.0 MCP server (`gltf_shipgate/mcp_server.py`, console entry point `shipgate-mcp`) exposing `shipgate_audit_and_plan` and `glstage_render_diff`, with subprocess contract tests in `tests/test_mcp_server.py` and bilingual README usage docs. Existing CLI, `--repair-plan`, and exit-code contracts remain unchanged.
+- Add a strictly read-only, zero-dependency stdio JSON-RPC 2.0 MCP server (`gltf_shipgate/mcp_server.py`, console entry point `shipgate-mcp`) exposing `shipgate_audit_and_plan` and `glstage_render_diff`, with subprocess contract tests and real sibling `glstage-diff` end-to-end integration test coverage in `tests/test_mcp_server.py` plus bilingual README usage docs. Existing CLI, `--repair-plan`, and exit-code contracts remain unchanged.
 
 ## 0.1.0a3 — 2026-12-12
 
