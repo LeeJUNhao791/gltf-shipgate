@@ -24,7 +24,7 @@ from .adapter import inspect_asset, safe_path
 from .contract import evaluate, load_contract
 from .errors import GateError
 from .repair_plan import build_repair_plan
-from .report import base_report
+from .report import apply_report_limitations, base_report
 
 PROTOCOL_VERSION = "2024-11-05"
 _DEFAULT_DIFF_TIMEOUT = 30
@@ -35,7 +35,10 @@ TOOLS: list[dict[str, Any]] = [
         "description": (
             "Read-only static GLB inspection against an explicit contract. "
             "Returns dimensions, grounding, placement, resource budget checks, "
-            "input SHA-256 hashes, and an optional deterministic repair_plan for AI 3D agents."
+            "optional WebGPU/TSL readiness checks (KTX2/WebP texture compression, "
+            "Meshopt/Draco geometry compression, PBR validity, duplicate materials, "
+            "empty nodes and hierarchy depth), input SHA-256 hashes, and an optional "
+            "deterministic repair_plan for AI 3D agents."
         ),
         "inputSchema": {
             "type": "object",
@@ -93,7 +96,7 @@ def audit_and_plan(
     report = base_report()
     try:
         policy, contract_hash = load_contract(contract_path)
-        digest, measurements = inspect_asset(Path(asset_path))
+        digest, measurements = inspect_asset(Path(asset_path), webgpu_readiness="webgpu_readiness" in policy)
         checks = evaluate(measurements, policy)
         failed = any(c["status"] == "fail" for c in checks)
         report.update(
@@ -105,6 +108,7 @@ def audit_and_plan(
             measurements=measurements,
             checks=checks,
         )
+        apply_report_limitations(report)
         if include_repair_plan:
             report["repair_plan"] = build_repair_plan(measurements, policy, checks)
     except GateError as exc:

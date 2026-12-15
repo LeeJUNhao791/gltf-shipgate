@@ -1,15 +1,27 @@
 # gltf-shipgate
 
-[简体中文](README.zh-CN.md) · Python 3.11+ · MIT · 0.1.0a4
+[简体中文](README.zh-CN.md) · Python 3.11+ · MIT · 0.2.0
 
 [![CI](https://github.com/LeeJUNhao791/gltf-shipgate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LeeJUNhao791/gltf-shipgate/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/LeeJUNhao791/gltf-shipgate?include_prereleases)](https://github.com/LeeJUNhao791/gltf-shipgate/releases)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 Check a static GLB against one explicit contract: dimensions, ground placement,
-scene-origin/AABB-centre placement, triangles, estimated draw calls and texture
-memory. Each JSON check contains its measured value, expected value and result.
-The core has no third-party installation dependencies and makes no network requests.
+scene-origin/AABB-centre placement, triangles, estimated draw calls, texture
+memory, and optional **WebGPU / TSL & AI-3D pipeline readiness** checks
+(KTX2/WebP texture compression, Meshopt/Draco geometry compression, valid PBR
+materials, canonical duplicate material detection, empty wrapper nodes, and
+scene-graph depth). Each JSON check contains its measured value, expected value
+and result. The core has no third-party installation dependencies and makes no
+network requests.
+
+![15-second edited transcript of actual WebGPU readiness fail, 4-action repair plan, and pass CLI checks](docs/assets/webgpu-readiness-demo.gif)
+
+[Full offline WebGPU readiness transcript](docs/assets/webgpu-readiness-transcript.txt)
+and [reproducible demo script](examples/run_webgpu_demo.py). This is a 15-second
+edited transcript rendered from actual offline CLI checks on synthetic GLBs
+(0.414 s combined runtime), not a real-time browser recording or WebGPU runtime
+benchmark.
 
 ![15-second edited transcript of actual pass, fail and unable CLI checks](docs/assets/terminal-demo.gif)
 
@@ -29,6 +41,7 @@ python -m pip install .
 python -B -m gltf_shipgate check examples/ribbed-bracket.glb --contract examples/ribbed-bracket.contract.json
 python -B -m gltf_shipgate check examples/synthetic-box.glb --contract examples/box.contract.json --out new-report
 python -B -m gltf_shipgate check examples/synthetic-floating.glb --contract examples/box.contract.json --repair-plan
+python -B examples/run_webgpu_demo.py --out new-webgpu-demo
 ```
 
 The installed `gltf-shipgate` command is equivalent to `python -m gltf_shipgate`.
@@ -57,7 +70,9 @@ modifying the input GLB. Passing models emit `needs_repair: false` and
 `actions: []`; `unable` results withhold the plan (`null`). Failed checks emit
 ordered, exact numeric actions (`uniform_scale`, `non_uniform_scale`,
 `translate_y`, `translate_xz`, `decimate_mesh`, `merge_primitives`,
-`downscale_textures`, `reduce_file_size`) for automated or AI-assisted repair
+`downscale_textures`, `reduce_file_size`) plus opt-in WebGPU readiness actions
+(`compress_ktx2`, `compress_meshopt`, `assign_pbr_materials`,
+`dedupe_materials`, `flatten_empty_nodes`) for automated or AI-assisted repair
 loops:
 
 ```json
@@ -103,11 +118,39 @@ loops:
 }
 ```
 
-All fields are required. Unknown keys, duplicate JSON keys, booleans used as
-numbers, NaN/infinity and reversed ranges are refused. A contract is UTF-8
-without BOM and at most 64 KiB. Expected dimensions are positive finite numbers;
-tolerance is finite and nonnegative. Budget values are integers from 0 to
-9,007,199,254,740,991. No collider, LOD or lighting fields are implemented.
+All core fields are required; `webgpu_readiness` is optional (when omitted,
+contracts behave identically to `0.1.x`). Unknown keys, duplicate JSON keys,
+booleans used as numbers, NaN/infinity and reversed ranges are refused. A
+contract is UTF-8 without BOM and at most 64 KiB. Expected dimensions are
+positive finite numbers; tolerance is finite and nonnegative. Budget values are
+integers from 0 to 9,007,199,254,740,991. No collider, LOD or lighting fields
+are implemented.
+
+### Opt-in `webgpu_readiness` block (v0.2.0)
+
+Add an optional `"webgpu_readiness"` object (any subset of the keys below) to
+gate AI-generated or WebGPU/TSL assets statically without a browser or GPU
+runtime. See [examples/webgpu-ready.contract.json](examples/webgpu-ready.contract.json).
+
+| Key | Type | Static check & emitted `--repair-plan` action |
+| --- | --- | --- |
+| `require_texture_compression` | `bool` | Fails if any embedded image uses uncompressed PNG/JPEG without `KHR_texture_basisu` (KTX2) or `EXT_texture_webp` (WebP) coverage -> `compress_ktx2` (`gltf-transform etc1s` / `uastc` hint) |
+| `max_texture_dimension_px` | `int >= 0` | Probes PNG (`IHDR`), JPEG (`SOF`), WebP (`VP8`/`VP8L`/`VP8X`), and KTX2 headers in stdlib Python; fails if max width or height exceeds limit -> `downscale_textures` |
+| `require_geometry_compression` | `bool` | Fails if neither `EXT_meshopt_compression` nor `KHR_draco_mesh_compression` is declared in `extensionsUsed` -> `compress_meshopt` (`gltf-transform meshopt` hint) |
+| `require_pbr_materials` | `bool` | Fails if any primitive lacks a valid material index or any material lacks a valid `pbrMetallicRoughness` definition or valid texture/image references -> `assign_pbr_materials` |
+| `max_duplicate_materials` | `int >= 0` | Canonicalizes glTF 2.0 PBR materials (ignoring `name`/`extras`, normalizing defaults) to detect redundant WebGPU PSO state switches -> `dedupe_materials` (with duplicate group indices) |
+| `max_empty_nodes` | `int >= 0` | Counts transform-only nodes lacking `mesh`, `camera`, `skin`, or light extensions -> `flatten_empty_nodes` |
+| `max_empty_node_ratio` | `float [0..1]` | Enforces ceiling on `empty_node_count / total_nodes` -> `flatten_empty_nodes` |
+| `max_node_depth` | `int >= 0` | Maximum selected-scene hierarchy depth (`0` = empty scene, `1` = flat root nodes) -> `flatten_empty_nodes` |
+
+When `webgpu_readiness` is enabled, the static allowlist expands to
+`KHR_materials_unlit`, `KHR_texture_basisu`, `EXT_texture_webp`,
+`EXT_meshopt_compression`, `KHR_draco_mesh_compression`,
+`KHR_mesh_quantization`, and `KHR_lights_punctual` (unknown extensions,
+animations, skins, morph targets, and external URIs remain refused with exit
+`2`). When geometry payloads are compressed or quantized, world bounds derive
+from glTF 2.0 `POSITION` accessor `min`/`max` corners transformed by node world
+matrices and record `"bounds_basis": "accessor_min_max"` in the report.
 
 | Field | Measured basis and comparison |
 | --- | --- |
@@ -154,11 +197,14 @@ are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
   [the combination proof](docs/combination-proof.md#node-forest-safety-follow-up).
 - Embedded PNG/JPEG image headers and base64 image data URIs. Images are not
   fully decoded. Header acceptance is not proof of a complete image payload.
-- Only `KHR_materials_unlit` is allowed in extension declarations. Other
-  extensions, including unknown ones, cannot silently claim supported readiness.
-- No animation, skinning, morph targets, Draco/Meshopt, quantized geometry, GPU
-  instancing, KTX2/WebP, external resources or `.gltf` JSON in this version.
-  A compressed asset cannot pass through accessor metadata without a decoder.
+- Without `webgpu_readiness`, only `KHR_materials_unlit` is allowed in extension
+  declarations and only PNG/JPEG image headers are accepted; unknown extensions,
+  compressed geometry, and KTX2/WebP cannot silently claim supported readiness.
+  When a contract explicitly opts into `webgpu_readiness`, KTX2 (`KHR_texture_basisu`),
+  WebP (`EXT_texture_webp`), `EXT_meshopt_compression`, `KHR_draco_mesh_compression`,
+  `KHR_mesh_quantization`, and `KHR_lights_punctual` are supported statically.
+- No animation, skinning, morph targets, GPU instancing, external resources or
+  `.gltf` JSON in this version. Unknown extensions always return exit `2`.
 - MeshLint's limits remain: 64 MiB GLB, 1,000,000 expanded triangles and
   3,000,000 expanded vertices. Unsupported or parser-disagreement results are 2.
 
@@ -179,6 +225,7 @@ filesystem race.
 | `synthetic-floating.glb` / `box.contract.json` | 1 | Synthetic +0.2 m Y displacement violates ground/origin policy |
 | `synthetic-box.glb` / `over-budget.contract.json` | 1 | Explicit triangle ceiling violation |
 | `synthetic-unsupported.glb` / `box.contract.json` | 2 | Deliberately unsupported Draco declaration control; not a claimed real compressed/decoded model |
+| `run_webgpu_demo.py` / `webgpu-ready.contract.json` | 1 -> 0 | Offline synthetic bloated AI-like GLB (PNG + 22 empty nodes + 3 duplicate materials + no mesh compression -> 4-action repair plan) vs compliant KTX2+Meshopt GLB (exit `0`) |
 
 Paths above are under `examples/`. [Example provenance](examples/provenance.json)
 records every retained input hash. The CAD export is not AI-generated, a new CAD
@@ -202,7 +249,7 @@ shipgate-mcp
 
 Exposed strictly read-only tools:
 
-- `shipgate_audit_and_plan(asset_path, contract_path, include_repair_plan=True)`: returns static geometry/budget checks plus deterministic `--repair-plan` actions.
+- `shipgate_audit_and_plan(asset_path, contract_path, include_repair_plan=True)`: returns static geometry, budget, and optional `webgpu_readiness` checks plus deterministic `--repair-plan` actions (including `compress_ktx2`, `compress_meshopt`, `dedupe_materials`, `flatten_empty_nodes`).
 - `glstage_render_diff(before_report_dir, after_report_dir)`: runs `glstage-diff` in an isolated temporary directory and returns structured 7-view diff JSON and `pr-comment.md` (returning `status: "unable"` if `glstage-diff` is not installed).
 
 ## Verification
@@ -213,6 +260,7 @@ on failure. Its expected negative controls are separate from the real asset gate
 
 ```sh
 python -B -m unittest discover -s tests -v
+python -B examples/run_webgpu_demo.py --out new-webgpu-demo
 python -B -m examples.generate new-example-directory
 python -B scripts/validate.py --python312 /path/to/python3.12 --python313 /path/to/python3.13 --evidence /path/to/new-evidence-directory
 ```

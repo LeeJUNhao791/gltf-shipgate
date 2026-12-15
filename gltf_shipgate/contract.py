@@ -16,10 +16,48 @@ BUDGETS = {
     "max_file_bytes": ("file_bytes", "measured"),
 }
 
+WEBGPU_READINESS_BOOL_KEYS = (
+    "require_texture_compression",
+    "require_geometry_compression",
+    "require_pbr_materials",
+)
+WEBGPU_READINESS_INT_KEYS = (
+    "max_texture_dimension_px",
+    "max_duplicate_materials",
+    "max_empty_nodes",
+    "max_node_depth",
+)
+WEBGPU_READINESS_FLOAT_KEYS = (
+    "max_empty_node_ratio",
+)
+WEBGPU_READINESS_KEYS = frozenset(
+    WEBGPU_READINESS_BOOL_KEYS + WEBGPU_READINESS_INT_KEYS + WEBGPU_READINESS_FLOAT_KEYS
+)
 
-def _keys(value, keys):
-    if not isinstance(value, dict) or set(value) != set(keys):
+
+def _keys(value, keys, optional=()):
+    if not isinstance(value, dict):
         raise GateError("E_CONTRACT")
+    required = set(keys)
+    allowed = required | set(optional)
+    actual = set(value)
+    if not required.issubset(actual) or not actual.issubset(allowed):
+        raise GateError("E_CONTRACT")
+
+
+def _validate_webgpu_readiness(value):
+    if not isinstance(value, dict) or not set(value).issubset(WEBGPU_READINESS_KEYS):
+        raise GateError("E_CONTRACT")
+    for key, val in value.items():
+        if key in WEBGPU_READINESS_BOOL_KEYS:
+            if type(val) is not bool:
+                raise GateError("E_CONTRACT")
+        elif key in WEBGPU_READINESS_INT_KEYS:
+            if type(val) is not int or not 0 <= val <= 2**53 - 1:
+                raise GateError("E_CONTRACT")
+        elif key in WEBGPU_READINESS_FLOAT_KEYS:
+            if type(val) not in (int, float) or not math.isfinite(val) or not 0.0 <= float(val) <= 1.0:
+                raise GateError("E_CONTRACT")
 
 
 def _number(value, minimum=None):
@@ -39,7 +77,8 @@ def load_contract(path):
     try:
         raw = read_input(path, 65536)
         value = parse_strict_json(raw)
-        _keys(value, ("schema_version", "dimensions_m", "ground_min_y_m", "origin_to_center_m", "budgets"))
+        _keys(value, ("schema_version", "dimensions_m", "ground_min_y_m", "origin_to_center_m", "budgets"),
+              optional=("webgpu_readiness",))
         if type(value["schema_version"]) is not int or value["schema_version"] != 1:
             raise GateError("E_CONTRACT")
         dims = value["dimensions_m"]
@@ -64,6 +103,8 @@ def load_contract(path):
         for limit in value["budgets"].values():
             if type(limit) is not int or not 0 <= limit <= 2**53 - 1:
                 raise GateError("E_CONTRACT")
+        if "webgpu_readiness" in value:
+            _validate_webgpu_readiness(value["webgpu_readiness"])
         return value, hashlib.sha256(raw).hexdigest()
     except (GateError, InputError, ValueError, TypeError, OverflowError, RecursionError) as exc:
         raise GateError("E_CONTRACT") from exc
@@ -90,4 +131,49 @@ def evaluate(measured, contract):
         actual = measured["resources"][metric]
         limit = contract["budgets"][name]
         add(name, actual, {"max": limit}, actual <= limit, kind)
+
+    wg_policy = contract.get("webgpu_readiness")
+    if wg_policy:
+        wg = measured["webgpu_readiness"]
+        textures = wg["textures"]
+        geometry = wg["geometry"]
+        materials = wg["materials"]
+        scene_graph = wg["scene_graph"]
+
+        if "require_texture_compression" in wg_policy:
+            required = wg_policy["require_texture_compression"]
+            actual = textures["all_textures_compressed"]
+            add("webgpu_readiness.require_texture_compression", actual, {"required": required},
+                (not required) or actual)
+        if "max_texture_dimension_px" in wg_policy:
+            limit = wg_policy["max_texture_dimension_px"]
+            actual = textures["max_texture_dimension_px"]
+            add("webgpu_readiness.max_texture_dimension_px", actual, {"max": limit}, actual <= limit)
+        if "require_geometry_compression" in wg_policy:
+            required = wg_policy["require_geometry_compression"]
+            actual = geometry["has_geometry_compression"]
+            add("webgpu_readiness.require_geometry_compression", actual, {"required": required},
+                (not required) or actual)
+        if "require_pbr_materials" in wg_policy:
+            required = wg_policy["require_pbr_materials"]
+            actual = materials["pbr_materials_valid"]
+            add("webgpu_readiness.require_pbr_materials", actual, {"required": required},
+                (not required) or actual)
+        if "max_duplicate_materials" in wg_policy:
+            limit = wg_policy["max_duplicate_materials"]
+            actual = materials["duplicate_material_count"]
+            add("webgpu_readiness.max_duplicate_materials", actual, {"max": limit}, actual <= limit)
+        if "max_empty_nodes" in wg_policy:
+            limit = wg_policy["max_empty_nodes"]
+            actual = scene_graph["empty_node_count"]
+            add("webgpu_readiness.max_empty_nodes", actual, {"max": limit}, actual <= limit)
+        if "max_empty_node_ratio" in wg_policy:
+            limit = wg_policy["max_empty_node_ratio"]
+            actual = scene_graph["empty_node_ratio"]
+            add("webgpu_readiness.max_empty_node_ratio", actual, {"max": limit}, actual <= limit)
+        if "max_node_depth" in wg_policy:
+            limit = wg_policy["max_node_depth"]
+            actual = scene_graph["max_node_depth"]
+            add("webgpu_readiness.max_node_depth", actual, {"max": limit}, actual <= limit)
+
     return checks

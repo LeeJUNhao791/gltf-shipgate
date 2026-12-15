@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "dimensions_m": {
+    "expected": [1, 2, 3],
+    "tolerance": 0.001
+  },
+  "ground_min_y_m": {
+    "min": -0.001,
+    "max": 0.001
+  },
+  "origin_to_center_m": {
+    "min": [-0.001, 0.999, -0.001],
+    "max": [0.001, 1.001, 0.001]
+  },
+  "budgets": {
+    "max_triangles": 50000,
+    "max_draw_calls": 8,
+    "max_texture_dimension": 2048,
+    "max_texture_vram_bytes": 16777216,
+    "max_file_bytes": 10485760
+  },
+  "webgpu_readiness": {
+    "require_texture_compression": true,
+    "max_texture_dimension_px": 2048,
+    "require_geometry_compression": true,
+    "require_pbr_materials": true,
+    "max_duplicate_materials": 0,
+    "max_empty_nodes": 4,
+    "max_empty_node_ratio": 0.5,
+    "max_node_depth": 4
+  }
+}

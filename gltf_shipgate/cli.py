@@ -8,7 +8,7 @@ from .adapter import inspect_asset, safe_path
 from .contract import evaluate, load_contract
 from .errors import GateError
 from .repair_plan import build_repair_plan
-from .report import base_report, render_json, render_markdown, render_svg
+from .report import apply_report_limitations, base_report, render_json, render_markdown, render_svg
 
 
 class Parser(argparse.ArgumentParser):
@@ -39,12 +39,13 @@ def main(argv=None):
             if not out.parent.is_dir():
                 raise GateError("E_OUTPUT_IO")
         policy, contract_hash = load_contract(args.contract)
-        digest, measurements = inspect_asset(Path(args.asset))
+        digest, measurements = inspect_asset(Path(args.asset), webgpu_readiness="webgpu_readiness" in policy)
         checks = evaluate(measurements, policy)
         failed = any(c["status"] == "fail" for c in checks)
         report.update(status="fail" if failed else "pass", exit_code=1 if failed else 0,
                       asset_sha256=digest, contract_sha256=contract_hash, contract=policy,
                       measurements=measurements, checks=checks)
+        apply_report_limitations(report)
         if include_repair_plan:
             report["repair_plan"] = build_repair_plan(measurements, policy, checks)
     except GateError as exc:

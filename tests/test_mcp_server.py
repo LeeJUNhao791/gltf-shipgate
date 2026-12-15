@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 from gltf_shipgate.mcp_server import audit_and_plan, render_diff
-from tests.fixtures import contract, write_glb
+from tests.fixtures import contract, webgpu_contract, write_bloated_ai_glb, write_glb, write_optimized_webgpu_glb
 
 ROOT = Path(__file__).resolve().parents[1]
 SIBLING_GLSTAGE_DIFF = ROOT.parent / "glstage" / "bin" / "glstage-diff.js"
@@ -280,6 +280,72 @@ class ShipgateMcpTests(unittest.TestCase):
 
             self.assertEqual((before_dir / "report.json").read_bytes(), before_raw)
             self.assertEqual((after_dir / "report.json").read_bytes(), after_raw)
+
+    def test_stdio_webgpu_readiness_audit_and_plan_fail_and_pass(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="shipgate-mcp-webgpu-") as tmp:
+            folder = Path(tmp)
+            bloated = folder / "bloated.glb"
+            optimized = folder / "optimized.glb"
+            write_bloated_ai_glb(bloated, empty_nodes=22, duplicate_materials=3, png_size=512)
+            write_optimized_webgpu_glb(optimized, ktx2_size=512)
+            contract_path = folder / "webgpu.contract.json"
+            contract_path.write_text(json.dumps(webgpu_contract()), encoding="utf-8")
+
+            bloated_before = bloated.read_bytes()
+            optimized_before = optimized.read_bytes()
+
+            requests = [
+                {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}},
+                {
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "shipgate_audit_and_plan",
+                        "arguments": {"asset_path": str(bloated), "contract_path": str(contract_path)},
+                    },
+                },
+                {
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "shipgate_audit_and_plan",
+                        "arguments": {"asset_path": str(optimized), "contract_path": str(contract_path)},
+                    },
+                },
+            ]
+            proc = subprocess.run(
+                [sys.executable, "-B", "-m", "gltf_shipgate.mcp_server"],
+                cwd=ROOT,
+                input="\n".join(json.dumps(r) for r in requests) + "\n",
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1"),
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+            self.assertEqual(bloated.read_bytes(), bloated_before)
+            self.assertEqual(optimized.read_bytes(), optimized_before)
+
+            responses = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
+            self.assertEqual(len(responses), 3)
+            self.assertEqual(responses[0]["result"]["serverInfo"]["version"], "0.2.0")
+
+            fail_res = responses[1]["result"]["structuredContent"]
+            self.assertEqual(fail_res["status"], "fail")
+            self.assertEqual(fail_res["exit_code"], 1)
+            self.assertIn("webgpu_readiness", fail_res["measurements"])
+            self.assertEqual(
+                [a["operation"] for a in fail_res["repair_plan"]["actions"]],
+                ["compress_ktx2", "compress_meshopt", "dedupe_materials", "flatten_empty_nodes"],
+            )
+
+            pass_res = responses[2]["result"]["structuredContent"]
+            self.assertEqual(pass_res["status"], "pass")
+            self.assertEqual(pass_res["exit_code"], 0)
+            self.assertEqual(pass_res["repair_plan"], {"schema_version": "1.0", "needs_repair": False, "actions": []})
 
 
 if __name__ == "__main__":

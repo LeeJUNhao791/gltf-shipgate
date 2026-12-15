@@ -261,6 +261,196 @@ def build_repair_plan(measurements, contract, checks):
             ),
         })
 
+    # 5. WebGPU / TSL & AI-3D readiness checks (opt-in)
+    wg_policy = contract.get("webgpu_readiness")
+    wg = measurements.get("webgpu_readiness")
+    if wg_policy and wg:
+        textures = wg["textures"]
+        geometry = wg["geometry"]
+        materials = wg["materials"]
+        scene_graph = wg["scene_graph"]
+
+        if "webgpu_readiness.require_texture_compression" in failed:
+            uncompressed_indices = list(textures["uncompressed_image_indices"])
+            uncompressed_count = textures["uncompressed_image_count"]
+            max_dim = textures["max_texture_dimension_px"]
+            formats = sorted({
+                img["detected_format"]
+                for img in textures["images"]
+                if img["index"] in uncompressed_indices
+            })
+            dims_summary = [
+                {"image_index": img["index"], "format": img["detected_format"],
+                 "width": img["width"], "height": img["height"]}
+                for img in textures["images"]
+                if img["index"] in uncompressed_indices
+            ]
+            actions.append({
+                "id": "compress-ktx2",
+                "check": "webgpu_readiness.require_texture_compression",
+                "severity": "error",
+                "target": "textures",
+                "operation": "compress_ktx2",
+                "parameters": {
+                    "uncompressed_image_count": uncompressed_count,
+                    "total_image_count": textures["image_count"],
+                    "uncompressed_image_indices": uncompressed_indices,
+                    "uncompressed_formats": formats,
+                    "uncompressed_images": dims_summary,
+                    "max_texture_dimension_px": max_dim,
+                    "recommended_commands": [
+                        "gltf-transform etc1s <input.glb> <output.glb>",
+                        "gltf-transform uastc <input.glb> <output.glb>",
+                    ],
+                },
+                "rationale": (
+                    f"{uncompressed_count} of {textures['image_count']} embedded texture(s) use uncompressed "
+                    f"format(s) {formats} (max dimension {max_dim} px) without KHR_texture_basisu/KTX2 or "
+                    f"EXT_texture_webp coverage; transcode textures with `gltf-transform etc1s` (diffuse/color) "
+                    f"or `gltf-transform uastc` (normal/ORM maps)."
+                ),
+            })
+
+        if ("webgpu_readiness.max_texture_dimension_px" in failed
+                and not any(a["operation"] == "downscale_textures" for a in actions)):
+            measured_dim = textures["max_texture_dimension_px"]
+            limit_dim = wg_policy["max_texture_dimension_px"]
+            oversized = [
+                img["index"]
+                for img in textures["images"]
+                if max(img["width"], img["height"]) > limit_dim
+            ]
+            actions.append({
+                "id": "downscale-textures",
+                "check": "webgpu_readiness.max_texture_dimension_px",
+                "severity": "error",
+                "target": "textures",
+                "operation": "downscale_textures",
+                "parameters": {
+                    "measured_max_texture_dimension_px": measured_dim,
+                    "target_max_texture_dimension_px": limit_dim,
+                    "oversized_image_indices": oversized,
+                    "recommended_command": f"gltf-transform resize --width {limit_dim} --height {limit_dim} <input.glb> <output.glb>",
+                },
+                "rationale": (
+                    f"Embedded texture dimension ({measured_dim} px) exceeds WebGPU readiness limit "
+                    f"({limit_dim} px) on image indices {oversized}; resize textures to at most {limit_dim} px."
+                ),
+            })
+
+        if "webgpu_readiness.require_geometry_compression" in failed:
+            actions.append({
+                "id": "compress-meshopt",
+                "check": "webgpu_readiness.require_geometry_compression",
+                "severity": "error",
+                "target": "meshes",
+                "operation": "compress_meshopt",
+                "parameters": {
+                    "declared_extensions_used": list(wg["extensions_used"]),
+                    "accepted_extensions": ["EXT_meshopt_compression", "KHR_draco_mesh_compression"],
+                    "recommended_command": "gltf-transform meshopt <input.glb> <output.glb>",
+                },
+                "rationale": (
+                    "Asset declares neither EXT_meshopt_compression nor KHR_draco_mesh_compression in "
+                    "extensionsUsed; apply `gltf-transform meshopt` for fast WebGPU/WASM geometry streaming."
+                ),
+            })
+
+        if "webgpu_readiness.require_pbr_materials" in failed:
+            missing_cnt = materials["primitives_missing_material_count"]
+            bad_pbr = list(materials["invalid_pbr_material_indices"])
+            bad_tex = list(materials["invalid_texture_ref_material_indices"])
+            actions.append({
+                "id": "assign-pbr-materials",
+                "check": "webgpu_readiness.require_pbr_materials",
+                "severity": "error",
+                "target": "materials",
+                "operation": "assign_pbr_materials",
+                "parameters": {
+                    "primitives_missing_material_count": missing_cnt,
+                    "invalid_pbr_material_indices": bad_pbr,
+                    "invalid_texture_ref_material_indices": bad_tex,
+                },
+                "rationale": (
+                    f"PBR material requirements failed (primitives missing material: {missing_cnt}, "
+                    f"invalid pbrMetallicRoughness indices: {bad_pbr}, invalid texture reference indices: {bad_tex}); "
+                    f"assign valid glTF 2.0 pbrMetallicRoughness materials to every mesh primitive."
+                ),
+            })
+
+        if "webgpu_readiness.max_duplicate_materials" in failed:
+            dup_count = materials["duplicate_material_count"]
+            limit_dup = wg_policy["max_duplicate_materials"]
+            dup_groups = [list(group) for group in materials["duplicate_material_groups"]]
+            actions.append({
+                "id": "dedupe-materials",
+                "check": "webgpu_readiness.max_duplicate_materials",
+                "severity": "error",
+                "target": "materials",
+                "operation": "dedupe_materials",
+                "parameters": {
+                    "measured_duplicate_materials": dup_count,
+                    "target_max_duplicate_materials": limit_dup,
+                    "duplicate_groups": dup_groups,
+                    "recommended_command": "gltf-transform dedup <input.glb> <output.glb>",
+                },
+                "rationale": (
+                    f"Detected {dup_count} canonical duplicate PBR material definition(s) across groups "
+                    f"{dup_groups} (limit {limit_dup}), causing redundant WebGPU PSO state switches; "
+                    f"merge duplicates via `gltf-transform dedup`."
+                ),
+            })
+
+        node_checks = [
+            cid for cid in (
+                "webgpu_readiness.max_empty_nodes",
+                "webgpu_readiness.max_empty_node_ratio",
+                "webgpu_readiness.max_node_depth",
+            )
+            if cid in failed
+        ]
+        if node_checks:
+            params = {
+                "measured_empty_nodes": scene_graph["empty_node_count"],
+                "measured_total_nodes": scene_graph["total_nodes"],
+                "measured_empty_node_ratio": scene_graph["empty_node_ratio"],
+                "measured_max_node_depth": scene_graph["max_node_depth"],
+                "failed_checks": node_checks,
+                "recommended_command": "gltf-transform flatten <input.glb> <output.glb>",
+            }
+            reasons = []
+            if "max_empty_nodes" in wg_policy:
+                params["target_max_empty_nodes"] = wg_policy["max_empty_nodes"]
+                if "webgpu_readiness.max_empty_nodes" in failed:
+                    reasons.append(
+                        f"empty nodes ({scene_graph['empty_node_count']} > {wg_policy['max_empty_nodes']})"
+                    )
+            if "max_empty_node_ratio" in wg_policy:
+                params["target_max_empty_node_ratio"] = wg_policy["max_empty_node_ratio"]
+                if "webgpu_readiness.max_empty_node_ratio" in failed:
+                    reasons.append(
+                        f"empty node ratio ({scene_graph['empty_node_ratio']} > {wg_policy['max_empty_node_ratio']})"
+                    )
+            if "max_node_depth" in wg_policy:
+                params["target_max_node_depth"] = wg_policy["max_node_depth"]
+                if "webgpu_readiness.max_node_depth" in failed:
+                    reasons.append(
+                        f"scene depth ({scene_graph['max_node_depth']} > {wg_policy['max_node_depth']})"
+                    )
+            actions.append({
+                "id": "flatten-empty-nodes",
+                "check": node_checks[0],
+                "severity": "error",
+                "target": "scene_graph",
+                "operation": "flatten_empty_nodes",
+                "parameters": params,
+                "rationale": (
+                    f"Scene graph exceeds contract bounds ({'; '.join(reasons)}) across "
+                    f"{scene_graph['total_nodes']} node(s); collapse transform-only wrappers via "
+                    f"`gltf-transform flatten`."
+                ),
+            })
+
     return {
         "schema_version": "1.0",
         "needs_repair": bool(actions),

@@ -1,5 +1,5 @@
 include README.zh-CN.md CHANGELOG.md CONTRIBUTING.md SECURITY.md
-recursive-include docs *.md *.json *.svg *.gif
+recursive-include docs *.md *.json *.svg *.gif *.txt
 recursive-include examples *.py *.json *.glb *.md *.example CAD-LICENSE
 recursive-include tests *.py
 recursive-include scripts *.py

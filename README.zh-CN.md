@@ -1,14 +1,23 @@
 # gltf-shipgate
 
-[English](README.md) · Python 3.11+ · MIT · 0.1.0a4
+[English](README.md) · Python 3.11+ · MIT · 0.2.0
 
 [![CI](https://github.com/LeeJUNhao791/gltf-shipgate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LeeJUNhao791/gltf-shipgate/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/LeeJUNhao791/gltf-shipgate?include_prereleases)](https://github.com/LeeJUNhao791/gltf-shipgate/releases)
 [![MIT License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 用一份明确合同检查静态 GLB：尺寸、贴地、场景原点与包围盒中心的关系、
-三角形、估算 draw call 和纹理内存。每项 JSON 结果包含实测值、预期值和
-通过/失败状态。核心使用 Python 标准库，检查资产时不访问网络。
+三角形、估算 draw call、纹理内存，以及可选的 **WebGPU / TSL 与 AI-3D 管线就绪检查**
+（KTX2/WebP 纹理压缩、Meshopt/Draco 几何压缩、有效 PBR 材质、规范化重复材质检测、
+空包装节点与场景树深度）。每项 JSON 结果包含实测值、预期值和通过/失败状态。
+核心仅使用 Python 标准库，检查资产时不访问网络。
+
+![实际运行 WebGPU 就绪检查 fail、4 步修复计划与 pass 的 15 秒剪辑文字演示](docs/assets/webgpu-readiness-demo.gif)
+
+[完整离线 WebGPU 就绪检查输出记录](docs/assets/webgpu-readiness-transcript.txt) 与
+[可复现演示脚本](examples/run_webgpu_demo.py)。这是根据合成 GLB 实际离线 CLI 输出
+渲染的 15 秒剪辑文字演示（两次检查总耗时 0.414 s），并非实时浏览器录屏或 WebGPU
+运行时性能基准。
 
 ![实际运行 pass、fail、unable 三态 CLI 的15秒剪辑文字演示](docs/assets/terminal-demo.gif)
 
@@ -27,6 +36,7 @@ python -m pip install .
 python -B -m gltf_shipgate check examples/ribbed-bracket.glb --contract examples/ribbed-bracket.contract.json
 python -B -m gltf_shipgate check examples/synthetic-box.glb --contract examples/box.contract.json --out new-report
 python -B -m gltf_shipgate check examples/synthetic-floating.glb --contract examples/box.contract.json --repair-plan
+python -B examples/run_webgpu_demo.py --out new-webgpu-demo
 ```
 
 安装后也可用 `gltf-shipgate` 命令。必须指定合同，没有隐藏的引擎预设。
@@ -51,7 +61,9 @@ python -B -m gltf_shipgate check examples/synthetic-floating.glb --contract exam
 `needs_repair: false` 与空 `actions`；`unable` 结果不生成修复计划（`null`）。
 检查失败时按顺序输出精确数值修复动作（`uniform_scale`、`non_uniform_scale`、
 `translate_y`、`translate_xz`、`decimate_mesh`、`merge_primitives`、
-`downscale_textures`、`reduce_file_size`），便于自动化或 AI 3D 代理消费：
+`downscale_textures`、`reduce_file_size`）以及可选的 WebGPU 就绪修复动作
+（`compress_ktx2`、`compress_meshopt`、`assign_pbr_materials`、
+`dedupe_materials`、`flatten_empty_nodes`），便于自动化或 AI 3D 代理消费：
 
 ```json
 {
@@ -77,10 +89,34 @@ python -B -m gltf_shipgate check examples/synthetic-floating.glb --contract exam
 
 ## 合同含义
 
-完整例子见 [box.contract.json](examples/box.contract.json)。版本 1 所有字段
-都必须提供，未知字段、重复 JSON 键、布尔值冒充数字、NaN/无穷和反向区间
-均拒绝。合同限制为 64 KiB、UTF-8 无 BOM。预算是 0 至
-9,007,199,254,740,991 的整数。
+完整例子见 [box.contract.json](examples/box.contract.json)。版本 1 所有核心字段
+都必须提供，`webgpu_readiness` 为可选字段（省略时与 `0.1.x` 行为完全一致）。未知字段、
+重复 JSON 键、布尔值冒充数字、NaN/无穷和反向区间均拒绝。合同限制为 64 KiB、
+UTF-8 无 BOM。预算是 0 至 9,007,199,254,740,991 的整数。
+
+### 可选 `webgpu_readiness` 规则块（v0.2.0）
+
+在合同中加入可选的 `"webgpu_readiness"` 对象（可任选下表中的字段子集），即可在
+无浏览器、无 GPU 运行时的离线环境下静态门禁 AI 生成模型或 WebGPU / TSL 资产。
+示例合同见 [examples/webgpu-ready.contract.json](examples/webgpu-ready.contract.json)。
+
+| 字段 | 类型 | 静态检查逻辑与对应 `--repair-plan` 动作 |
+| --- | --- | --- |
+| `require_texture_compression` | `bool` | 若存在未压缩 PNG/JPEG 内嵌图像且未由 `KHR_texture_basisu`（KTX2）或 `EXT_texture_webp`（WebP）覆盖则失败 -> `compress_ktx2`（含 `gltf-transform etc1s` / `uastc` 提示） |
+| `max_texture_dimension_px` | `int >= 0` | 纯标准库探测 PNG（`IHDR`）、JPEG（`SOF`）、WebP（`VP8`/`VP8L`/`VP8X`）与 KTX2 图像头；最大宽高超限则失败 -> `downscale_textures` |
+| `require_geometry_compression` | `bool` | 若 `extensionsUsed` 既未声明 `EXT_meshopt_compression` 也未声明 `KHR_draco_mesh_compression` 则失败 -> `compress_meshopt`（含 `gltf-transform meshopt` 提示） |
+| `require_pbr_materials` | `bool` | 若存在缺少有效材质的图元，或材质缺少有效 `pbrMetallicRoughness` 定义/引用无效纹理索引则失败 -> `assign_pbr_materials` |
+| `max_duplicate_materials` | `int >= 0` | 忽略 `name`/`extras` 并归一化 glTF 2.0 PBR 默认值，检测导致多余 WebGPU PSO 状态切换的规范化重复材质 -> `dedupe_materials`（附重复材质组索引） |
+| `max_empty_nodes` | `int >= 0` | 统计不含 `mesh`、`camera`、`skin` 或灯光扩展的纯变换空节点数 -> `flatten_empty_nodes` |
+| `max_empty_node_ratio` | `float [0..1]` | 限制 `empty_node_count / total_nodes` 比例上限 -> `flatten_empty_nodes` |
+| `max_node_depth` | `int >= 0` | 限制当前场景根节点起算的最大层级深度（`0` = 空场景，`1` = 扁平根节点） -> `flatten_empty_nodes` |
+
+启用 `webgpu_readiness` 后，静态扩展白名单扩展为 `KHR_materials_unlit`、
+`KHR_texture_basisu`、`EXT_texture_webp`、`EXT_meshopt_compression`、
+`KHR_draco_mesh_compression`、`KHR_mesh_quantization` 与 `KHR_lights_punctual`
+（未知扩展、动画、骨骼、morph 与外部 URI 仍一律返回退出码 `2`）。若几何负载经压缩
+或量化，世界包围盒基于 glTF 2.0 `POSITION` accessor 的 `min`/`max` 八角点经节点世界
+矩阵变换计算，并在报告中明确标注 `"bounds_basis": "accessor_min_max"`。
 
 | 字段 | 检查方式 |
 | --- | --- |
@@ -118,11 +154,12 @@ MIT 声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
   遍历中验证所有节点（包括未使用节点）构成严格树集合：索引有效、无重复
   子节点、单父节点、无环。同一根节点仍可被不同场景使用。原因见
   [组合验证的安全补充](docs/combination-proof.md#node-forest-safety-follow-up)。
-- 仅支持内嵌 PNG/JPEG 图像头或 base64 图像 data URI，不完整解码像素。
-- 扩展声明仅允许 `KHR_materials_unlit`；未知扩展也不能静默判通过。
-- 动画、骨骼、morph、Draco/Meshopt、量化几何、GPU instancing、KTX2/WebP、
-  外部资源、`.gltf` JSON 均不支持，返回 2。不会拿压缩资产的 accessor
-  声明数量充当已解码包围盒。
+- 未启用 `webgpu_readiness` 时，仅允许 `KHR_materials_unlit` 扩展与内嵌 PNG/JPEG
+  图像头，未知扩展、压缩几何与 KTX2/WebP 不会静默通过。显式启用 `webgpu_readiness`
+  后，支持静态检查 KTX2（`KHR_texture_basisu`）、WebP（`EXT_texture_webp`）、
+  `EXT_meshopt_compression`、`KHR_draco_mesh_compression`、`KHR_mesh_quantization`
+  与 `KHR_lights_punctual`。
+- 动画、骨骼、morph、GPU instancing、外部资源与 `.gltf` JSON 均不支持，未知扩展一律返回 2。
 - 保留 MeshLint 的 64 MiB、展开 100 万三角形、300 万顶点限制。
   两个解析器计数或输入指纹不一致也返回 2。
 
@@ -143,6 +180,7 @@ MIT 声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 | `synthetic-floating.glb` / `box.contract.json` | 1 |
 | `synthetic-box.glb` / `over-budget.contract.json` | 1 |
 | `synthetic-unsupported.glb` / `box.contract.json` | 2 |
+| `run_webgpu_demo.py` / `webgpu-ready.contract.json` | 1 -> 0 |
 
 真实支架来自已有、自行设计、MIT 许可的 OpenCascade 导出，字节原样保留。
 CAD 尺寸为 57/29/35 mm；转换后的 **GLB** 为 **0.057/0.035/0.029 m**。
@@ -166,7 +204,7 @@ shipgate-mcp
 
 提供两个严格只读工具：
 
-- `shipgate_audit_and_plan(asset_path, contract_path, include_repair_plan=True)`：返回静态几何/预算检查结果与确定性 `--repair-plan` 修复步骤。
+- `shipgate_audit_and_plan(asset_path, contract_path, include_repair_plan=True)`：返回静态几何、资源预算与可选 `webgpu_readiness` 检查结果，以及确定性 `--repair-plan` 修复步骤（含 `compress_ktx2`、`compress_meshopt`、`dedupe_materials`、`flatten_empty_nodes`）。
 - `glstage_render_diff(before_report_dir, after_report_dir)`：在隔离临时目录中调用 `glstage-diff` 并返回 7 视图视觉差异 JSON 与 `pr-comment.md`（若本机未安装 `glstage-diff` 则诚实返回 `status: "unable"`）。
 
 ## 验证
@@ -176,6 +214,7 @@ shipgate-mcp
 
 ```sh
 python -B -m unittest discover -s tests -v
+python -B examples/run_webgpu_demo.py --out new-webgpu-demo
 python -B -m examples.generate new-example-directory
 python -B scripts/validate.py --python312 /path/to/python3.12 --python313 /path/to/python3.13 --evidence /path/to/new-evidence-directory
 ```
